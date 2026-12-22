@@ -1,0 +1,72 @@
+"""Provider interfaces and the OpenAI-compatible text adapter.
+
+Swapping vendors means writing another class with the same `complete` method
+(or pointing the OpenAI-compatible adapter at a different base URL and model).
+Image, video and search providers follow the same pattern in later stages.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+
+class ProviderError(Exception):
+    """A provider failed (network, auth, quota, bad response). Message is for logs only."""
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class TextProvider(Protocol):
+    name: str
+
+    async def complete(self, system: str, user: str) -> Completion: ...
+
+
+class OpenAICompatTextProvider:
+    """Works with any API that implements POST {base_url}/chat/completions
+    (OpenAI and many compatible vendors). Not yet exercised against a live endpoint."""
+
+    def __init__(self, name: str, base_url: str, api_key: str, model: str, timeout: float = 60.0, client: Any = None):
+        self.name = name
+        self._model = model
+        self._url = f"{base_url.rstrip('/')}/chat/completions"
+        self._headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        self._timeout = timeout
+        self._client = client
+
+    def _get_client(self):
+        if self._client is None:
+            import httpx  # lazy: only needed when this provider is actually used
+
+            self._client = httpx.AsyncClient(timeout=self._timeout)
+        return self._client
+
+    async def complete(self, system: str, user: str) -> Completion:
+        body = {
+            "model": self._model,
+            "temperature": 0.9,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        try:
+            resp = await self._get_client().post(self._url, headers=self._headers, json=body)
+            if resp.status_code == 400:  # some models reject the optional parameters
+                body = {k: v for k, v in body.items() if k not in ("temperature", "response_format")}
+                resp = await self._get_client().post(self._url, headers=self._headers, json=body)
+        except Exception as exc:  # network errors, timeouts
+            raise ProviderError(f"{self.name}: request failed: {type(exc).__name__}") from exc
+
+        if resp.status_code != 200:
+            raise ProviderError(f"{self.name}: HTTP {resp.status_code} {str(getattr(resp, 'text', ''))[:200]}")
+        try:
+            data = resp.json()
+            text = data["choices"][0]["message"]["content"]
+            usage = data.get("usage") or {}
+            return Completion(text, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0)))
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ProviderError(f"{self.name}: unexpected response shape") from exc

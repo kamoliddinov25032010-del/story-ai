@@ -1,0 +1,57 @@
+"""Keeps the in-memory stores in one JSON file, so a bot running without
+Supabase does not lose users, quotas, plans and history on restart.
+
+For a single process only. Images are not stored: they already live in the chat.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from app.content import TextItem
+from app.repositories import UserRecord
+from app.usage import Subscription
+
+log = logging.getLogger("storyai.store")
+
+
+class LocalStore:
+    def __init__(self, path: str, users, plans, ledger, content):
+        self._path = Path(path)
+        self._users, self._plans, self._ledger, self._content = users, plans, ledger, content
+
+    def load(self) -> None:
+        if not self._path.exists():
+            return
+        # a damaged file raises here: better to stop than to overwrite it with empty data
+        data = json.loads(self._path.read_text(encoding="utf-8"))
+        for row in data.get("users", []):
+            self._users._by_tg[row["telegram_id"]] = UserRecord(**row)
+        for user_id, sub in data.get("plans", {}).items():
+            expires = datetime.fromisoformat(sub["expires_at"]) if sub["expires_at"] else None
+            self._plans.set(user_id, sub["plan"], expires)
+        for user_id, feature, ts, delta in data.get("usage", []):
+            self._ledger._ledger[(user_id, feature)].append((datetime.fromisoformat(ts), delta))
+        self._content._items.extend(TextItem(**row) for row in data.get("texts", []))
+
+    def save(self) -> None:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=32)
+        data = {
+            "users": [asdict(u) for u in self._users._by_tg.values()],
+            "plans": {uid: {"plan": s.plan, "expires_at": s.expires_at.isoformat() if s.expires_at else None}
+                      for uid, s in self._plans._subs.items()},
+            "usage": [[uid, feature, ts.isoformat(), delta]
+                      for (uid, feature), rows in self._ledger._ledger.items() for ts, delta in rows if ts >= cutoff],
+            "texts": [asdict(i) for i in self._content._items],
+        }
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, self._path)
+        except OSError:
+            log.exception("could not save %s", self._path)
