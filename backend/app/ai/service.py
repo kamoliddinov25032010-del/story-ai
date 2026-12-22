@@ -56,8 +56,9 @@ class AIService:
     def text_configured(self) -> bool:
         return bool(self._text)
 
-    async def generate_reply(self, info: str, history: list[tuple[str, str]], message: str) -> Generation[ReplyOutput]:
-        system, user = reply_prompt(info, history, message)
+    async def generate_reply(self, info: str, history: list[tuple[str, str]], message: str,
+                             tone: str = "normal") -> Generation[ReplyOutput]:
+        system, user = reply_prompt(info, history, message, tone)
         return await self._structured(system, user, ReplyOutput)
 
     async def generate_ideas(self, req: IdeasRequest) -> Generation[IdeasOutput]:

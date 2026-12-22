@@ -5,8 +5,9 @@ import logging
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.types import (BusinessConnection, CallbackQuery, ErrorEvent, InlineKeyboardButton, InlineKeyboardMarkup,
-                           KeyboardButton, LabeledPrice, Message, PreCheckoutQuery, ReplyKeyboardMarkup)
+from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ErrorEvent, InlineKeyboardButton,
+                           InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
+                           PreCheckoutQuery, ReplyKeyboardMarkup)
 
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
 from app.bot.texts import MENU, t
@@ -34,8 +35,31 @@ def _markup(out: Out):
     return None
 
 
-async def _send(bot: Bot, outs: list[Out]) -> None:
+async def _edit_profile(bot: Bot, out: Out) -> bool:
+    kind, value = out.profile
+    try:
+        if kind == "name":
+            await bot.set_business_account_name(business_connection_id=out.profile_connection,
+                                                first_name=value[0], last_name=value[1])
+        elif kind == "bio":
+            await bot.set_business_account_bio(business_connection_id=out.profile_connection, bio=value)
+        else:
+            data = await bot.download(value)
+            photo = InputProfilePhotoStatic(photo=BufferedInputFile(data.read(), filename="profile.jpg"))
+            await bot.set_business_account_profile_photo(business_connection_id=out.profile_connection, photo=photo)
+    except Exception:
+        log.exception("profile edit failed owner=%s kind=%s", out.chat_id, kind)
+        return False
+    return True
+
+
+async def send(bot: Bot, outs: list[Out]) -> None:
     for out in outs:
+        if out.profile:
+            if not await _edit_profile(bot, out):
+                out.text = out.fail
+            if not out.text:  # a scheduled change that worked: nothing to say
+                continue
         # plain text on purpose: customer and AI content is never interpreted as markup
         await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out),
                                business_connection_id=out.connection_id or None)
@@ -46,12 +70,18 @@ def _can_reply(connection: BusinessConnection) -> bool:
     return bool(rights.can_reply) if rights else bool(getattr(connection, "can_reply", False))
 
 
+def _profile_rights(connection: BusinessConnection) -> tuple[str, ...]:
+    rights = getattr(connection, "rights", None)
+    names = {"name": "can_edit_name", "bio": "can_edit_bio", "photo": "can_edit_profile_photo"}
+    return tuple(part for part, attr in names.items() if getattr(rights, attr, False))
+
+
 async def _connect(bot: Bot, assistant: Assistant, connection: BusinessConnection, announce: bool = True) -> None:
     outs = await assistant.on_connection(_tg_user(connection.user), connection.id, connection.is_enabled,
-                                         _can_reply(connection))
+                                         _can_reply(connection), _profile_rights(connection))
     assistant.save()
     if announce:
-        await _send(bot, outs)
+        await send(bot, outs)
 
 
 @router.business_connection()
@@ -70,7 +100,7 @@ async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
     outs = await assistant.on_customer_message(
         connection_id, message.chat.id, sender.id, sender.full_name, message.text or message.caption or "",
         by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds)
-    await _send(bot, outs)
+    await send(bot, outs)
     assistant.save()
 
 
@@ -86,7 +116,16 @@ async def on_paid(message: Message, bot: Bot, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
     outs = await assistant.grant_premium(user, message.successful_payment.telegram_payment_charge_id)
     assistant.save()  # before the confirmation: the purchase must not be lost
-    await _send(bot, outs)
+    await send(bot, outs)
+
+
+@router.message(F.photo)
+async def on_photo(message: Message, bot: Bot, assistant: Assistant):
+    if message.from_user is None or message.from_user.is_bot:
+        return
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    await send(bot, await assistant.on_photo(user, message.photo[-1].file_id))
+    assistant.save()
 
 
 @router.message()
@@ -94,7 +133,7 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    await _send(bot, await assistant.on_text(user, message.text or ""))
+    await send(bot, await assistant.on_text(user, message.text or ""))
     assistant.save()
 
 
@@ -108,7 +147,7 @@ async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
             payload=PAYLOAD, currency="XTR", provider_token="",
             prices=[LabeledPrice(label="Premium", amount=assistant.settings.premium_stars)])
         return
-    await _send(bot, await assistant.on_button(user, callback.data or ""))
+    await send(bot, await assistant.on_button(user, callback.data or ""))
     assistant.save()
 
 

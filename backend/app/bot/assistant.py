@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from app.bot.premium import COMMANDS as PREMIUM_COMMANDS, TONES, PremiumFeatures, in_work_hours, quick_answer
 from app.bot.store import AssistantStore, Owner
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
 from app.config import Settings
@@ -34,6 +35,9 @@ class Out:
     buttons: list[list[tuple[str, str]]] = field(default_factory=list)
     menu: str = ""  # language of the main keyboard to attach
     connection_id: str = ""
+    profile: tuple = ()  # ("name" | "bio" | "photo", value): edit the owner's profile first
+    profile_connection: str = ""
+    fail: str = ""  # sent instead of `text` if the profile edit fails
 
 
 @dataclass
@@ -44,9 +48,12 @@ class Draft:
     text: str
 
 
-class Assistant:
+class Assistant(PremiumFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic,
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
+        self.now = now
+        self._waiting_photo: set[int] = set()
         self.services, self.settings, self.store, self._clock = services, settings, store, clock
         self._waiting_info: set[int] = set()
         self._drafts: dict[str, Draft] = {}
@@ -69,7 +76,10 @@ class Assistant:
             return [Out(tg, t(lang, "banned"))]
         owner = self.store.owner(tg)
         action = menu_action(text)
+        arg = ""
         if text.startswith("/"):
+            parts = text.split(maxsplit=1)
+            arg = parts[1].strip() if len(parts) > 1 else ""
             action = text[1:].split()[0].split("@")[0].lower() if len(text) > 1 else "help"
 
         if not action:
@@ -83,6 +93,11 @@ class Assistant:
             return [Out(tg, t(lang, "info_saved"), menu=lang)]
 
         self._waiting_info.discard(tg)
+        self._waiting_photo.discard(tg)
+        if action in PREMIUM_COMMANDS:
+            return await self.premium_command(user, action, arg)
+        if action == "tools":
+            return [Out(tg, t(lang, "tools"), menu=lang)]
         if action == "info":
             self._waiting_info.add(tg)
             current = t(lang, "info_current", info=owner.info[:3000]) if owner.info else ""
@@ -136,7 +151,17 @@ class Assistant:
             if draft.connection_id != owner.connection_id or not owner.can_reply:
                 return [Out(tg, t(lang, "not_connected"))]
             self._history[(tg, draft.chat_id)].append(("owner", draft.text))
+            self.count_answer(owner)
             return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"))]
+        if prefix in ("when", "tone"):
+            if not await self.is_premium(user):
+                return [Out(tg, t(lang, "premium_only"))]
+            if prefix == "when" and value in ("", "inside", "outside") and owner.work_start >= 0:
+                owner.reply_when = value
+                return [Out(tg, t(lang, "saved"), menu=lang)]
+            if prefix == "tone" and value in TONES:
+                owner.tone = value
+                return [Out(tg, t(lang, "saved"), menu=lang)]
         return [Out(tg, t(lang, "expired"))]
 
     # ------------------------------------------------------------ payments (Telegram Stars)
@@ -151,14 +176,16 @@ class Assistant:
         return [Out(user.telegram_id, t(user.language_code, "premium_on", days=PREMIUM_DAYS), menu=user.language_code)]
 
     # ------------------------------------------------------------ business account
-    async def on_connection(self, owner_tg: TelegramUser, connection_id: str, enabled: bool, can_reply: bool) -> list[Out]:
+    async def on_connection(self, owner_tg: TelegramUser, connection_id: str, enabled: bool, can_reply: bool,
+                            rights: tuple[str, ...] = ()) -> list[Out]:
         user = await self.services.users.upsert_from_telegram(owner_tg)
         owner = self.store.owner(owner_tg.id)
         if not enabled:
             if owner.connection_id == connection_id:
-                owner.connection_id, owner.can_reply = "", False
+                owner.connection_id, owner.can_reply, owner.rights = "", False, []
             return [Out(owner_tg.id, t(user.language_code, "disconnected"))]
-        owner.connection_id, owner.can_reply = connection_id, can_reply
+        owner.connection_id, owner.can_reply, owner.rights = connection_id, can_reply, list(rights)
+        owner.bio_applied = ""
         key = "connected" if can_reply else "connected_no_rights"
         return [Out(owner_tg.id, t(user.language_code, key), menu=user.language_code)]
 
@@ -175,7 +202,7 @@ class Assistant:
             if text:
                 self._history[key].append(("owner", text))
             return []
-        if not text or owner.mode == "off" or not owner.info or not owner.can_reply:
+        if not text or owner.mode == "off" or not (owner.info or owner.quick) or not owner.can_reply:
             return []
         if self._paused.get(key, 0) > self._clock():
             return []
@@ -192,12 +219,23 @@ class Assistant:
         if user is None or user.is_banned:
             return []
         lang = user.language_code
+        premium = await self.is_premium(user)
+        if premium and owner.reply_when and owner.work_start >= 0:
+            if in_work_hours(owner, self.local_now()) != (owner.reply_when == "inside"):
+                return []
+        who = (sender_name or "?")[:60]
+        ready = quick_answer(owner, text) if premium else ""
+        if ready:  # written by the owner: no AI call, no quota
+            return self._answer(owner, lang, connection_id, chat_id, who, text, ready)
+        if not owner.info:
+            return []
         try:
             await self.services.usage.consume(user.id, "reply")
         except QuotaExceeded:
             return self._notify_once(owner.telegram_id, lang, "quota")
         try:
-            result = (await self.services.ai.generate_reply(owner.info, history, text)).data
+            result = (await self.services.ai.generate_reply(
+                owner.info, history, text, owner.tone if premium else "normal")).data
         except Exception:
             await self.services.usage.refund(user.id, "reply")
             log.exception("reply failed owner=%s", owner.telegram_id)
@@ -205,17 +243,22 @@ class Assistant:
         if self._latest[key] != number:
             return []
 
-        who = (sender_name or "?")[:60]
         if not result.can_answer or not result.reply:
+            self.count_unanswered(owner, who, text)
             return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text))]
+        return self._answer(owner, lang, connection_id, chat_id, who, text, result.reply)
+
+    def _answer(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str, text: str,
+                reply: str) -> list[Out]:
         if owner.mode == "auto":
-            self._history[key].append(("owner", result.reply))
-            return [Out(chat_id, result.reply, connection_id=connection_id)]
+            self._history[(owner.telegram_id, chat_id)].append(("owner", reply))
+            self.count_answer(owner)
+            return [Out(chat_id, reply, connection_id=connection_id)]
         draft_id = uuid.uuid4().hex[:16]
         if len(self._drafts) >= MAX_DRAFTS:
             del self._drafts[next(iter(self._drafts))]
-        self._drafts[draft_id] = Draft(owner.telegram_id, connection_id, chat_id, result.reply)
-        return [Out(owner.telegram_id, t(lang, "draft", who=who, message=text, reply=result.reply),
+        self._drafts[draft_id] = Draft(owner.telegram_id, connection_id, chat_id, reply)
+        return [Out(owner.telegram_id, t(lang, "draft", who=who, message=text, reply=reply),
                     buttons=[[(t(lang, "send"), f"ok:{draft_id}"), (t(lang, "drop"), f"no:{draft_id}")]])]
 
     def _notify_once(self, tg: int, lang: str, key: str) -> list[Out]:
