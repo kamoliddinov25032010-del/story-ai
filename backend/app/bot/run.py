@@ -15,13 +15,11 @@ from aiogram.types import BotCommand, MenuButtonCommands
 
 from app.bot.assistant import Assistant
 from app.bot.store import AssistantStore
-from app.bot.handlers import router, send
+from app.bot.handlers import groups, router, send
 from app.config import Settings, load_dotenv
 from app.container import build_services
 
-COMMANDS = [("start", "Start"), ("setup", "Setup wizard"), ("guide", "Guide"), ("faq", "Ready answers"),
-            ("feedback", "Send feedback"), ("info", "My information"), ("mode", "Reply mode"), ("status", "Status"),
-            ("premium", "Premium"), ("report", "Daily report"), ("language", "Language"), ("paysupport", "Payment support"), ("help", "Help")]
+COMMANDS = [("start", "Menu")]  # everything else is on the keyboard buttons
 
 
 async def scheduler(bot: Bot, assistant: Assistant) -> None:
@@ -57,7 +55,8 @@ async def main() -> None:
     bot = Bot(settings.telegram_bot_token)
     dp = Dispatcher()
     assistant = dp["assistant"] = Assistant(services, settings, store)
-    dp.include_router(router)
+    dp.include_routers(router, groups)
+    assistant.bot_username = (await bot.me()).username or ""
     await bot.delete_webhook()  # polling does not work while a webhook is set
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     await bot.set_chat_menu_button(menu_button=MenuButtonCommands())

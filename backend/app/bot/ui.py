@@ -1,0 +1,213 @@
+"""Button screens: every owner and admin function works without typing commands."""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime, timezone
+
+from app.bot.premium import BIO_MAX, KEY_MAX, QUICK_MAX
+from app.bot.texts import t
+from app.bot.ui_texts import ADMIN_LABEL  # noqa: F401  (re-exported)
+from app.repositories import UserRecord
+
+PREMIUM_PANELS = ("profile", "hours", "quick", "biotime", "name", "bio", "groups")
+HOUR_PRESETS = ("09:00-18:00", "08:00-17:00", "10:00-20:00")
+
+
+def _key_id(key: str) -> str:
+    return hashlib.sha1(key.encode()).hexdigest()[:12]
+
+
+class ButtonUI:
+    """Mixed into `Assistant`."""
+
+    def reset_waiting(self, tg: int) -> None:
+        self._waiting_info.discard(tg)
+        self._waiting_photo.discard(tg)
+        self._waiting_feedback.discard(tg)
+        self._waiting_faq.pop(tg, None)
+        self._pending.pop(tg, None)
+        self.store.owner(tg).setup_step = -1
+
+    def _ask(self, tg: int, lang: str, kind: str, prompt: str, extra: list | None = None, data: str = "") -> list:
+        from app.bot.assistant import Out
+
+        self.reset_waiting(tg)
+        self._pending[tg] = (kind, data)
+        return [Out(tg, prompt, buttons=(extra or []) + [[(t(lang, "b_cancel"), "x:")]])]
+
+    def _buy(self, tg: int, lang: str) -> list:
+        from app.bot.assistant import Out
+
+        return [Out(tg, t(lang, "premium_only"),
+                    buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
+
+    async def panel(self, user: UserRecord, action: str) -> list:
+        from app.bot.assistant import Out
+
+        lang, tg = user.language_code, user.telegram_id
+        owner = self.store.owner(tg)
+        if not await self.is_premium(user):
+            return self._buy(tg, lang)
+        b = lambda key, data: (t(lang, key), data)
+        if action == "profile":
+            return [Out(tg, t(lang, "profile_panel"), buttons=[
+                [b("b_name", "p:name"), b("b_bio", "p:bio")], [b("b_photo", "p:photo"), b("b_biotime", "p:biotime")]])]
+        if action in ("name", "bio"):
+            if not owner.connection_id or action not in owner.rights:
+                return [Out(tg, t(lang, "no_right"))]
+            if action == "name":
+                return self._ask(tg, lang, "name", t(lang, "ask_name"))
+            return self._ask(tg, lang, "bio", t(lang, "ask_bio", limit=BIO_MAX), [[b("b_clear", "p:bioclear")]])
+        if action == "biotime":
+            return [Out(tg, t(lang, "biotime_panel", work=owner.bio_work or "—", off=owner.bio_off or "—"), buttons=[
+                [b("b_bio_work", "bt:work"), b("b_bio_off", "bt:off")], [b("b_stop", "bt:stop"), b("b_hours", "p:hours")]])]
+        if action == "hours":
+            current = "—" if owner.work_start < 0 else "{:02d}:{:02d}-{:02d}:{:02d}".format(
+                *divmod(owner.work_start, 60), *divmod(owner.work_end, 60))
+            rows = [[(preset, f"hours:{preset}")] for preset in HOUR_PRESETS]
+            rows.append([b("b_custom", "hours:custom"), b("b_stop", "hours:off")])
+            return [Out(tg, t(lang, "hours_panel", current=current), buttons=rows)]
+        if action == "quick":
+            rows = [[("🗑 " + key[:40], f"qd:{_key_id(key)}")] for key in owner.quick]
+            rows.append([b("b_add", "qa:")])
+            items = "\n".join(f"• {k} → {v[:60]}" for k, v in owner.quick.items()) or "—"
+            return [Out(tg, t(lang, "quick_panel", items=items)[:4000], buttons=rows)]
+        return self.groups_panel(tg, lang)
+
+    async def pending_text(self, user: UserRecord, text: str) -> list:
+        """The owner typed the value a button asked for."""
+        from app.bot.assistant import Out
+
+        lang, tg = user.language_code, user.telegram_id
+        kind, data = self._pending.pop(tg)
+        if kind == "admin_id":
+            return await self.admin_card(tg, lang, text)
+        if not await self.is_premium(user):
+            return self._buy(tg, lang)
+        if kind == "quick_key":
+            key = text.casefold().strip()
+            if not key or len(key) > KEY_MAX or "=" in key:
+                return self._ask(tg, lang, "quick_key", t(lang, "ask_key", limit=KEY_MAX))
+            return self._ask(tg, lang, "quick_value", t(lang, "ask_answer"), data=key)
+        owner = self.store.owner(tg)
+        if kind == "quick_value":
+            outs = await self.premium_command(user, "quick", f"{data} = {text}")
+        elif kind in ("work", "off"):
+            outs = await self.premium_command(user, "biotime", f"{kind} {text}")
+        else:  # name, bio, hours
+            outs = await self.premium_command(user, kind, text)
+        # a rejected value: keep waiting for a better one
+        rejected = {t(lang, "name_usage"), t(lang, "bio_usage", limit=BIO_MAX), t(lang, "hours_usage"),
+                    t(lang, "biotime_usage", limit=BIO_MAX)}
+        if outs and outs[0].text in rejected:
+            self._pending[tg] = (kind, data)
+        return outs or [Out(tg, t(lang, "saved"))]
+
+    async def ui_button(self, user: UserRecord, prefix: str, value: str) -> list | None:
+        """Handle a callback of these screens; None if it is not one of them."""
+        from app.bot.assistant import Out
+
+        lang, tg = user.language_code, user.telegram_id
+        if prefix == "x":
+            self.reset_waiting(tg)
+            return [Out(tg, t(lang, "cancelled"), menu=lang)]
+        if prefix == "skip":
+            owner = self.store.owner(tg)
+            return await self._setup_answer(user, owner, "-") if owner.setup_step >= 0 else [Out(tg, t(lang, "expired"))]
+        if prefix == "a":
+            return await self.admin_button(user, value)
+        if prefix not in ("p", "bt", "hours", "qa", "qd", "g"):
+            return None
+        if not await self.is_premium(user):
+            return self._buy(tg, lang)
+        self.reset_waiting(tg)
+        owner = self.store.owner(tg)
+        if prefix == "p":
+            if value == "photo":
+                return await self.premium_command(user, "photo", "")
+            if value == "bioclear":
+                return await self.premium_command(user, "bio", "-")
+            if value in PREMIUM_PANELS:
+                return await self.panel(user, value)
+        if prefix == "bt":
+            if value == "stop":
+                return await self.premium_command(user, "biotime", "stop")
+            if value in ("work", "off"):
+                return self._ask(tg, lang, value, t(lang, "ask_bio", limit=BIO_MAX))
+        if prefix == "hours":
+            if value == "custom":
+                return self._ask(tg, lang, "hours", t(lang, "hours_usage"))
+            return await self.premium_command(user, "hours", value)
+        if prefix == "qa":
+            if len(owner.quick) >= QUICK_MAX:
+                return [Out(tg, t(lang, "quick_full", limit=QUICK_MAX))]
+            return self._ask(tg, lang, "quick_key", t(lang, "ask_key", limit=KEY_MAX))
+        if prefix == "qd":
+            key = next((k for k in owner.quick if _key_id(k) == value), None)
+            if key is None:
+                return [Out(tg, t(lang, "expired"))]
+            del owner.quick[key]
+            return await self.panel(user, "quick")
+        if prefix == "g":
+            return self.group_button(tg, lang, value)
+        return [Out(tg, t(lang, "expired"))]
+
+    # ------------------------------------------------------------ admin panel
+    def admin_panel(self, tg: int, lang: str) -> list:
+        from app.bot.assistant import Out
+
+        b = lambda key, data: (t(lang, key), data)
+        return [Out(tg, t(lang, "admin_panel"), buttons=[
+            [b("b_stats", "a:stats"), b("b_users", "a:users")],
+            [b("b_feedbacks", "a:feedbacks"), b("b_payments", "a:payments")], [b("b_find", "a:find")]])]
+
+    async def admin_card(self, tg: int, lang: str, raw: str) -> list:
+        from app.bot.assistant import Out
+
+        if tg not in self.settings.admin_telegram_ids:
+            return [Out(tg, t(lang, "expired"))]
+        record = await self.services.users.get_by_telegram_id(int(raw)) if raw.strip().isdecimal() else None
+        if record is None:
+            return [Out(tg, t(lang, "user_missing"), buttons=[[(t(lang, "b_back"), "a:panel")]])]
+        target = record.telegram_id
+        sub = await self.services.usage.subscription(record.id)
+        plan = await self.services.usage.plan_for(record.id)
+        until = f"{sub.expires_at.astimezone(timezone.utc):%Y-%m-%d}" if plan != "free" and sub and sub.expires_at else "—"
+        ban = ("b_unban", f"a:unban:{target}") if record.is_banned else ("b_ban", f"a:ban:{target}")
+        b = lambda key, data: (t(lang, key), data)
+        return [Out(tg, t(lang, "user_card", id=target, name=record.first_name or "?", plan=plan, until=until,
+                          banned=t(lang, "yes" if record.is_banned else "no")), buttons=[
+            [b("b_grant30", f"a:grant:{target}:30"), b("b_grant90", f"a:grant:{target}:90")],
+            [b("b_revoke", f"a:revoke:{target}"), b(*ban)], [b("b_back", "a:users")]])]
+
+    async def admin_button(self, user: UserRecord, value: str) -> list:
+        from app.bot.assistant import Out
+
+        lang, tg = user.language_code, user.telegram_id
+        if tg not in self.settings.admin_telegram_ids:  # checked on every press, not only on opening
+            return [Out(tg, t(lang, "expired"))]
+        action, _, rest = value.partition(":")
+        self.reset_waiting(tg)
+        back = [[(t(lang, "b_back"), "a:panel")]]
+        if action == "panel":
+            return self.admin_panel(tg, lang)
+        if action == "find":
+            return self._ask(tg, lang, "admin_id", t(lang, "ask_id"))
+        if action == "users":
+            rows = []
+            for owner in list(self.store.owners.values())[-20:]:
+                record = await self.services.users.get_by_telegram_id(owner.telegram_id)
+                if record:
+                    rows.append([(f"{record.first_name or '?'} · {owner.telegram_id}"[:50], f"a:u:{owner.telegram_id}")])
+            return [Out(tg, t(lang, "pick_user"), buttons=rows + back)]
+        if action == "u":
+            return await self.admin_card(tg, lang, rest)
+        if action in ("stats", "feedbacks", "payments"):
+            outs = await self._admin(user, action, "")
+            outs[0].buttons = back
+            return outs
+        if action in ("grant", "revoke", "ban", "unban"):
+            target = rest.split(":")[0]
+            outs = await self._admin(user, action, rest.replace(":", " "))
+            return outs + await self.admin_card(tg, lang, target)
+        return self.admin_panel(tg, lang)

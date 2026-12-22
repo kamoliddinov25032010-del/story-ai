@@ -5,18 +5,21 @@ import logging
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ErrorEvent, InlineKeyboardButton,
+from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
-                           PreCheckoutQuery, ReplyKeyboardMarkup)
+                           PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
 
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
-from app.bot.texts import MENU, t
+from app.bot.texts import ADMIN_LABEL, MENU, t
 from app.security.telegram_auth import TelegramUser
 
 log = logging.getLogger("storyai.bot")
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 PAYLOAD = "premium30"
+groups = Router()
+GROUP_TYPES = {ChatType.GROUP, ChatType.SUPERGROUP}
+groups.message.filter(F.chat.type.in_(GROUP_TYPES))
 
 
 def _tg_user(tg) -> TelegramUser:
@@ -27,11 +30,14 @@ def _tg_user(tg) -> TelegramUser:
 def _markup(out: Out):
     if out.buttons:
         return InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text=label, callback_data=data) for label, data in row] for row in out.buttons])
+            [InlineKeyboardButton(text=label, url=data) if data.startswith("https://")
+             else InlineKeyboardButton(text=label, callback_data=data) for label, data in row] for row in out.buttons])
     if out.menu:
         labels = list(MENU[out.menu].values())
-        return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=[
-            [KeyboardButton(text=x) for x in labels[i:i + 2]] for i in range(0, len(labels), 2)])
+        if out.admin:
+            labels.append(ADMIN_LABEL[out.menu])
+        return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=[
+            [KeyboardButton(text=x) for x in labels[i:i + 3]] for i in range(0, len(labels), 3)])
     return None
 
 
@@ -62,7 +68,9 @@ async def send(bot: Bot, outs: list[Out]) -> None:
                 continue
         # plain text on purpose: customer and AI content is never interpreted as markup
         await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out),
-                               business_connection_id=out.connection_id or None)
+                               business_connection_id=out.connection_id or None,
+                               reply_parameters=ReplyParameters(message_id=out.reply_to, allow_sending_without_reply=True)
+                               if out.reply_to else None)
 
 
 def _can_reply(connection: BusinessConnection) -> bool:
@@ -154,3 +162,52 @@ async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
 @router.errors()
 async def on_error(event: ErrorEvent):
     log.error("update failed", exc_info=event.exception)
+
+
+@groups.my_chat_member(F.chat.type.in_(GROUP_TYPES | {ChatType.CHANNEL}))
+async def on_membership(event: ChatMemberUpdated, bot: Bot, assistant: Assistant):
+    status = event.new_chat_member.status
+    if status in ("left", "kicked"):
+        assistant.remove_group(event.chat.id)
+        assistant.save()
+        return
+    if event.old_chat_member.status not in ("left", "kicked") or event.from_user.is_bot:
+        return  # a change of rights, not a new addition
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(event.from_user))
+    if event.chat.type == ChatType.CHANNEL:
+        outs = [Out(user.telegram_id, t(user.language_code, "channel_hint"))]
+    else:
+        outs = await assistant.add_group(user, event.chat.id, event.chat.title or "?")
+    assistant.save()
+    try:
+        await send(bot, outs)
+    except Exception:  # the person may never have started the bot
+        log.info("could not message user=%s about a new chat", user.telegram_id)
+
+
+@groups.message()
+async def on_group_message(message: Message, bot: Bot, assistant: Assistant):
+    sender = message.from_user
+    # anonymous admins, channel posts and other bots are not answered
+    if sender is None or sender.is_bot or message.sender_chat or message.is_automatic_forward:
+        return
+    me = await bot.me()
+    text = message.text or message.caption or ""
+    words = text.split()
+    if words and words[0].casefold() in ("/connect", f"/connect@{me.username}".casefold()):
+        member = await bot.get_chat_member(message.chat.id, sender.id)
+        if member.status in ("creator", "administrator"):
+            user = await assistant.services.users.upsert_from_telegram(_tg_user(sender))
+            outs = await assistant.add_group(user, message.chat.id, message.chat.title or "?")
+            assistant.save()
+            await send(bot, outs)
+        return
+    if text.startswith("/"):
+        return
+    replied = message.reply_to_message
+    addressed = f"@{me.username}".casefold() in text.casefold() or bool(
+        replied and replied.from_user and replied.from_user.id == me.id)
+    outs = await assistant.on_group_message(message.chat.id, message.message_id, sender.id, sender.full_name,
+                                            text, addressed)
+    await send(bot, outs)
+    assistant.save()

@@ -1,0 +1,83 @@
+import asyncio
+
+from app.bot.texts import MENU, t
+from app.bot.ui_texts import ADMIN_LABEL
+from tests.test_assistant import OWNER, YES, setup, used
+from tests.test_extras import ADMIN, CUSTOMER, make, user_of
+from tests.test_premium import premium_setup
+
+
+def datas(outs):
+    return [data for out in outs for row in out.buttons for _, data in row]
+
+
+def test_every_menu_button_works_for_free_and_premium(tmp_path):
+    async def go():
+        for folder, make_bot in (("free", lambda p: setup(p, [])), ("paid", premium_setup)):
+            path = tmp_path / folder
+            path.mkdir()
+            bot, user = await make_bot(path)
+            for lang in ("uz", "ru", "en"):
+                for label in MENU[lang].values():
+                    outs = await bot.on_text(user, label)
+                    assert outs and outs[0].text, label
+                    assert all(len(data.encode()) <= 64 for data in datas(outs) if not data.startswith("https://"))
+
+    asyncio.run(go())
+
+
+def test_quick_reply_and_name_by_buttons(tmp_path):
+    async def go():
+        bot, user = await premium_setup(tmp_path)
+        await bot.on_button(user, "qa:")
+        await bot.on_text(user, "Narx")
+        await bot.on_text(user, "100 ming")
+        assert bot.store.owner(OWNER).quick == {"narx": "100 ming"}
+        [panel] = await bot.on_text(user, MENU["uz"]["quick"])
+        await bot.on_button(user, panel.buttons[0][0][1])
+        assert bot.store.owner(OWNER).quick == {}
+        await bot.on_button(user, "p:name")
+        assert (await bot.on_text(user, "x" * 70))[0].text == t("uz", "name_usage")
+        assert (await bot.on_text(user, "Ali | Valiyev"))[0].profile == ("name", ("Ali", "Valiyev"))
+        await bot.on_button(user, "p:bio")
+        await bot.on_button(user, "x:")
+        assert (await bot.on_text(user, "oddiy matn"))[0].text == t("uz", "use_menu")
+
+    asyncio.run(go())
+
+
+def test_admin_panel_is_hidden_and_protected(tmp_path):
+    async def go():
+        bot = make(tmp_path)
+        customer, admin = await user_of(bot, CUSTOMER), await user_of(bot, ADMIN)
+        bot.store.owner(CUSTOMER)
+        assert not (await bot.on_text(customer, "/start"))[0].admin
+        assert (await bot.on_text(admin, "/start"))[0].admin
+        for data in ("a:stats", f"a:grant:{CUSTOMER}:30", f"a:ban:{ADMIN}"):
+            assert (await bot.on_button(customer, data))[0].text == t("uz", "expired")
+        assert await bot.services.usage.plan_for(customer.id) == "free"
+        assert "a:users" in datas(await bot.on_text(admin, ADMIN_LABEL["uz"]))
+        await bot.on_button(admin, f"a:grant:{CUSTOMER}:90")
+        assert await bot.services.usage.plan_for(customer.id) == "pro"
+        await bot.on_button(admin, f"a:ban:{CUSTOMER}")
+        assert (await bot.services.users.get_by_telegram_id(CUSTOMER)).is_banned
+
+    asyncio.run(go())
+
+
+def test_groups(tmp_path):
+    async def go():
+        bot, user = await premium_setup(tmp_path, [YES])
+        await bot.add_group(user, -100, "Guruh")
+        assert await bot.on_group_message(-100, 1, 5, "V", "narxi?", addressed=False) == []
+        [out] = await bot.on_group_message(-100, 2, 5, "V", "narxi?", addressed=True)
+        assert (out.chat_id, out.reply_to, out.text) == (-100, 2, "400 000") and await used(bot, user) == 1
+        other = await bot.services.users.upsert_from_telegram(
+            __import__("app.security.telegram_auth").security.telegram_auth.TelegramUser(id=55, first_name="B"))
+        assert (await bot.on_button(other, "g:-100"))[0].text == t("uz", "premium_only")
+        await bot.on_button(user, "g:-100")
+        await bot.on_button(user, "g:-100")
+        assert bot.store.groups[-100].mode == "off"
+        assert await bot.on_group_message(-100, 3, 5, "V", "narxi?", addressed=True) == []
+
+    asyncio.run(go())

@@ -16,6 +16,14 @@ class Draft:
 
 
 @dataclass
+class Group:
+    chat_id: int
+    owner_id: int
+    title: str = ""
+    mode: str = "mention"  # mention | all | off
+
+
+@dataclass
 class Owner:
     telegram_id: int
     info: str = ""  # the knowledge base the replies are built from
@@ -43,6 +51,7 @@ class AssistantStore:
     def __init__(self, path: str = ""):
         self._path = Path(path) if path else None
         self.owners: dict[int, Owner] = {}
+        self.groups: dict[int, Group] = {}
         self.payments: set[str] = set()
         self.drafts: dict[str, Draft] = {}  # pending replies waiting for the owner's "send"
         self.feedback: list[dict] = []  # {telegram_id, name, text, at}
@@ -51,6 +60,7 @@ class AssistantStore:
             data = json.loads(self._path.read_text(encoding="utf-8"))
             self.owners = {row["telegram_id"]: Owner(**row) for row in data["owners"]}
             self.payments = set(data["payments"])
+            self.groups = {row["chat_id"]: Group(**row) for row in data.get("groups", [])}
             self.drafts = {key: Draft(**row) for key, row in data.get("drafts", {}).items()}
             self.feedback = data.get("feedback", [])
             self.payment_log = data.get("payment_log", [])
@@ -68,6 +78,7 @@ class AssistantStore:
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"owners": [asdict(o) for o in self.owners.values()],
                                    "payments": sorted(self.payments),
+                                   "groups": [asdict(g) for g in self.groups.values()],
                                    "drafts": {k: asdict(d) for k, d in self.drafts.items()},
                                    "feedback": self.feedback, "payment_log": self.payment_log},
                                   ensure_ascii=False), encoding="utf-8")

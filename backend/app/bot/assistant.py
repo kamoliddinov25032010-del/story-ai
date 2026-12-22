@@ -12,9 +12,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
+from app.bot.groups import GroupFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
                              quick_answer)
 from app.bot.store import AssistantStore, Draft, Owner
+from app.bot.ui import PREMIUM_PANELS, ButtonUI
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
 from app.config import Settings
 from app.container import Services
@@ -46,13 +48,17 @@ class Out:
     profile: tuple = ()  # ("name" | "bio" | "photo", value): edit the owner's profile first
     profile_connection: str = ""
     fail: str = ""  # sent instead of `text` if the profile edit fails
+    admin: bool = False  # show the admin button on the main keyboard
+    reply_to: int = 0  # message answered in a group
 
 
-class Assistant(PremiumFeatures):
+class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.now = now
+        self.bot_username = ""  # set at startup, for the add-to-group link
+        self._pending: dict[int, tuple[str, str]] = {}  # value a button asked the owner to type
         self._waiting_photo: set[int] = set()
         self.services, self.settings, self.store, self._clock = services, settings, store, clock
         self._waiting_info: set[int] = set()
@@ -74,8 +80,14 @@ class Assistant(PremiumFeatures):
         self.store.save()
 
     # ------------------------------------------------------------ owner's own chat with the bot
-    def on_text(self, user: UserRecord, text: str):
-        return self._owner_command(user, (text or "").strip())
+    async def on_text(self, user: UserRecord, text: str) -> list[Out]:
+        return self._flag_admin(await self._owner_command(user, (text or "").strip()))
+
+    def _flag_admin(self, outs: list[Out]) -> list[Out]:
+        for out in outs:
+            if out.menu:
+                out.admin = out.chat_id in self.settings.admin_telegram_ids
+        return outs
 
     async def _owner_command(self, user: UserRecord, text: str) -> list[Out]:
         lang, tg = user.language_code, user.telegram_id
@@ -90,6 +102,8 @@ class Assistant(PremiumFeatures):
             action = text[1:].split()[0].split("@")[0].lower() if len(text) > 1 else "help"
 
         if not action:
+            if tg in self._pending:
+                return await self.pending_text(user, text)
             if owner.setup_step >= 0:
                 return await self._setup_answer(user, owner, text)
             if tg in self._waiting_feedback:
@@ -111,13 +125,18 @@ class Assistant(PremiumFeatures):
         self._waiting_feedback.discard(tg)
         self._waiting_faq.pop(tg, None)
         owner.setup_step = -1  # choosing another command leaves the setup wizard
+        self._pending.pop(tg, None)
+        if action == "admin" and not arg and tg in self.settings.admin_telegram_ids:
+            return self.admin_panel(tg, lang)
+        if action in PREMIUM_PANELS and not arg:
+            return await self.panel(user, action)
         if action in ADMIN_COMMANDS:
             if tg not in self.settings.admin_telegram_ids:
                 return [Out(tg, t(lang, "help"), menu=lang)]  # admin commands stay hidden from others
             return await self._admin(user, action, arg)
         if action == "setup":
             owner.setup_step, owner.setup_answers = 0, []
-            return [Out(tg, t(lang, "setup_intro") + "\n\n" + t(lang, "setup_q0"))]
+            return [Out(tg, t(lang, "setup_intro") + "\n\n" + t(lang, "setup_q0"), buttons=self._setup_buttons(lang))]
         if action == "guide":
             return [Out(tg, t(lang, "guide"), menu=lang)]
         if action == "feedback":
@@ -169,13 +188,16 @@ class Assistant(PremiumFeatures):
             return []
         prefix, _, value = data.partition(":")
         owner = self.store.owner(tg)
+        handled = await self.ui_button(user, prefix, value)
+        if handled is not None:
+            return self._flag_admin(handled)
         if prefix == "lang" and value in MENU:
             await self.services.users.set_language(tg, value)
             user.language_code = value
-            return [Out(tg, t(value, "language_set"), menu=value)]
+            return self._flag_admin([Out(tg, t(value, "language_set"), menu=value)])
         if prefix == "mode" and value in ("draft", "auto", "off"):
             owner.mode = value
-            return [Out(tg, t(lang, "mode_set", mode=t(lang, "mode_" + value)), menu=lang)]
+            return self._flag_admin([Out(tg, t(lang, "mode_set", mode=t(lang, "mode_" + value)), menu=lang)])
         if prefix in ("ok", "no"):
             draft = self._drafts.get(value)
             if draft is None or draft.owner_id != tg:  # only the owner can send their own draft
@@ -191,17 +213,18 @@ class Assistant(PremiumFeatures):
         if prefix == "faq" and value in FAQ_TOPICS:
             if not await self.is_premium(user):
                 return [Out(tg, t(lang, "premium_only"))]
+            self.reset_waiting(tg)
             self._waiting_faq[tg] = value
-            return [Out(tg, t(lang, "faq_ask"))]
+            return [Out(tg, t(lang, "faq_ask"), buttons=[[(t(lang, "b_cancel"), "x:")]])]
         if prefix in ("when", "tone"):
             if not await self.is_premium(user):
                 return [Out(tg, t(lang, "premium_only"))]
             if prefix == "when" and value in ("", "inside", "outside") and owner.work_start >= 0:
                 owner.reply_when = value
-                return [Out(tg, t(lang, "saved"), menu=lang)]
+                return self._flag_admin([Out(tg, t(lang, "saved"), menu=lang)])
             if prefix == "tone" and value in TONES:
                 owner.tone = value
-                return [Out(tg, t(lang, "saved"), menu=lang)]
+                return self._flag_admin([Out(tg, t(lang, "saved"), menu=lang)])
         return [Out(tg, t(lang, "expired"))]
 
     # ------------------------------------------------------------ payments (Telegram Stars)
@@ -212,8 +235,11 @@ class Assistant(PremiumFeatures):
             start = max(now, current.expires_at) if current and current.expires_at else now
             await self.services.usage.set_plan(user.id, "pro", start + timedelta(days=PREMIUM_DAYS))
             self.store.payments.add(charge_id)
+            self.services.save()
+            self.services.flush()  # a purchase is written at once, not on the next throttled save
             self._log_payment(user.telegram_id, self.settings.premium_stars, PREMIUM_DAYS, "stars")
-        return [Out(user.telegram_id, t(user.language_code, "premium_on", days=PREMIUM_DAYS), menu=user.language_code)]
+        return self._flag_admin([
+            Out(user.telegram_id, t(user.language_code, "premium_on", days=PREMIUM_DAYS), menu=user.language_code)])
 
     # ------------------------------------------------------------ business account
     async def on_connection(self, owner_tg: TelegramUser, connection_id: str, enabled: bool, can_reply: bool,
@@ -227,7 +253,7 @@ class Assistant(PremiumFeatures):
         owner.connection_id, owner.can_reply, owner.rights = connection_id, can_reply, list(rights)
         owner.bio_applied = ""
         key = "connected" if can_reply else "connected_no_rights"
-        return [Out(owner_tg.id, t(user.language_code, key), menu=user.language_code)]
+        return self._flag_admin([Out(owner_tg.id, t(user.language_code, key), menu=user.language_code)])
 
     async def on_customer_message(self, connection_id: str, chat_id: int, sender_id: int, sender_name: str,
                                   text: str, by_bot: bool = False, delay: float = 0.0) -> list[Out]:
@@ -329,6 +355,10 @@ class Assistant(PremiumFeatures):
                     buttons=[[(t(lang, "send"), f"ok:{draft_id}"), (t(lang, "drop"), f"no:{draft_id}")]])]
 
     # ------------------------------------------------------------ setup wizard, FAQ, feedback
+    @staticmethod
+    def _setup_buttons(lang: str) -> list:
+        return [[(t(lang, "b_skip"), "skip:"), (t(lang, "b_cancel"), "x:")]]
+
     async def _setup_answer(self, user: UserRecord, owner: Owner, text: str) -> list[Out]:
         lang, tg = user.language_code, user.telegram_id
         if not text:
@@ -337,7 +367,7 @@ class Assistant(PremiumFeatures):
         owner.setup_answers.append("" if skip else text[:500])
         owner.setup_step += 1
         if owner.setup_step < SETUP_STEPS:
-            return [Out(tg, t(lang, f"setup_q{owner.setup_step}"))]
+            return [Out(tg, t(lang, f"setup_q{owner.setup_step}"), buttons=self._setup_buttons(lang))]
         lines = [t(lang, f"setup_l{i}") + ": " + answer for i, answer in enumerate(owner.setup_answers) if answer]
         owner.setup_step, owner.setup_answers = -1, []
         if lines:  # all skipped: keep whatever the owner had before
@@ -438,6 +468,8 @@ class Assistant(PremiumFeatures):
                     return say("Kun 1 dan 365 gacha bo'lishi kerak")
                 await usage.set_plan(record.id, "pro", datetime.now(timezone.utc) + timedelta(days=days))
                 self._log_payment(target, 0, days, f"admin:{tg}", by=tg)
+                self.services.save()
+                self.services.flush()
                 return say(f"✅ {target} ga {days} kunlik Premium berildi")
             if action == "revoke":
                 await usage.set_plan(record.id, "free", None)

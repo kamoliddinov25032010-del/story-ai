@@ -105,7 +105,7 @@ class InMemoryUsageStore:
                     return
 
     def _used(self, user_id, feature, since) -> int:
-        return sum(-1 for ts, d in self._ledger[(user_id, feature)] if d == -1 and ts >= since)
+        return sum(1 for ts, d in self._ledger[(user_id, feature)] if d == -1 and ts >= since)
 
     async def used(self, user_id, feature, since) -> int:
         return self._used(user_id, feature, since)

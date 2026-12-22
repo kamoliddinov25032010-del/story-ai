@@ -218,12 +218,25 @@ for _lang, _table in NEW_TEXTS.items():
     TEXTS[_lang].update(_table)
 
 
+from app.bot.ui_texts import ADMIN_LABEL, MENU_LABELS, ROWS  # noqa: E402
+
+for _i, _lang in enumerate(("uz", "ru", "en")):
+    TEXTS[_lang].update({key: row[_i] for key, row in ROWS.items()})
+    MENU[_lang] = {action: labels[_i] for action, labels in MENU_LABELS.items()}
+# labels of keyboards sent before this version keep working
+_OLD_LABELS = {"🧰 Qulayliklar": "tools", "🧰 Функции": "tools", "🧰 Tools": "tools"}
+
+
 def t(lang: str, key: str, **kwargs) -> str:
     return (TEXTS.get(lang) or TEXTS["uz"])[key].format(**kwargs)
 
 
 def menu_action(text: str) -> str | None:
     """Map a main-menu button label (any language) to its action."""
+    if text in ADMIN_LABEL.values():
+        return "admin"
+    if text in _OLD_LABELS:
+        return _OLD_LABELS[text]
     for labels in MENU.values():
         for action, label in labels.items():
             if text == label:
