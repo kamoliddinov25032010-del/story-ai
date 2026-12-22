@@ -123,3 +123,8 @@ class TextOutput(BaseModel):
             if tag and f"#{tag}" not in out:
                 out.append(f"#{tag}")
         return out
+
+
+class ReplyOutput(BaseModel):
+    can_answer: bool
+    reply: _short(1500) = ""

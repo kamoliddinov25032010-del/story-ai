@@ -90,6 +90,9 @@ class Settings:
 
     data_file: str = "data/store.json"  # used only without Supabase
     usage_utc_offset_hours: int = 5
+    premium_stars: int = 150  # price of 30 days, in Telegram Stars
+    support_username: str = ""  # shown in /paysupport
+    reply_delay_seconds: float = 5.0  # wait for the customer to finish typing
 
     # Proposed TEST prices (UZS per month), configurable. Not market-validated.
     pro_price_uzs: int = 29900
@@ -155,6 +158,9 @@ class Settings:
             storage_bucket=e.get("STORAGE_BUCKET", "story-ai-private"),
             youtube_api_key=e.get("YOUTUBE_API_KEY", ""),
             data_file=e.get("DATA_FILE", "data/store.json"),
+            premium_stars=int(e.get("PREMIUM_STARS", "150")),
+            support_username=e.get("SUPPORT_USERNAME", "").lstrip("@"),
+            reply_delay_seconds=float(e.get("REPLY_DELAY_SECONDS", "5")),
             usage_utc_offset_hours=int(e.get("USAGE_UTC_OFFSET_HOURS", "5")),
             pro_price_uzs=int(e.get("PRO_PRICE_UZS", "29900")),
             business_price_uzs=int(e.get("BUSINESS_PRICE_UZS", "79900")),

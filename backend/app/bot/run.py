@@ -8,18 +8,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 
 from aiogram import Bot, Dispatcher
 from aiogram.types import BotCommand, MenuButtonCommands
 
-from app.bot.dialog import Dialog
+from app.bot.assistant import Assistant
+from app.bot.store import AssistantStore
 from app.bot.handlers import router
 from app.config import Settings, load_dotenv
 from app.container import build_services
 
-COMMANDS = [("start", "Start"), ("ideas", "Story ideas"), ("text", "Text"), ("image", "Image"), ("video", "Video search"),
-            ("history", "History"), ("settings", "Settings"), ("language", "Language"), ("premium", "Plans"),
-            ("cancel", "Cancel"), ("help", "Help")]
+COMMANDS = [("start", "Start"), ("info", "My information"), ("mode", "Reply mode"), ("status", "Status"),
+            ("premium", "Premium"), ("language", "Language"), ("paysupport", "Payment support"), ("help", "Help")]
 
 
 async def main() -> None:
@@ -32,17 +33,15 @@ async def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     services = build_services(settings, persist=True)
-    for ready, name, variables in (
-        (services.ai.text_configured, "ideas/text", "TEXT_PROVIDER_*"),
-        (services.images.configured, "images", "IMAGE_PROVIDER_*"),
-        (services.videos.configured, "video search", "YOUTUBE_API_KEY"),
-    ):
-        if not ready:
-            log.warning("%s disabled: set %s in .env", name, variables)
+    if not services.ai.text_configured:
+        log.warning("replies disabled: set TEXT_PROVIDER_* variables")
+    if settings.supabase_url:
+        raise SystemExit("The assistant bot does not support Supabase yet: remove SUPABASE_* variables")
+    store = AssistantStore(str(Path(settings.data_file).with_name("assistant.json")) if settings.data_file else "")
 
     bot = Bot(settings.telegram_bot_token)
     dp = Dispatcher()
-    dp["dialog"] = Dialog(services, settings)
+    dp["assistant"] = Assistant(services, settings, store)
     dp.include_router(router)
     await bot.delete_webhook()  # polling does not work while a webhook is set
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
@@ -50,8 +49,8 @@ async def main() -> None:
     try:
         await dp.start_polling(bot)
     finally:
-        await services.images.drain()
         services.save()
+        store.save()
         await bot.session.close()
 
 

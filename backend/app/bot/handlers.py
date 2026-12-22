@@ -1,89 +1,117 @@
-"""Thin aiogram 3 layer: Telegram updates in, `Dialog` replies out."""
+"""Thin aiogram 3 layer: Telegram updates in, `Assistant` results out."""
 from __future__ import annotations
 
 import logging
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.types import (BufferedInputFile, CallbackQuery, ErrorEvent, InlineKeyboardButton, InlineKeyboardMarkup,
-                           KeyboardButton, Message, ReplyKeyboardMarkup)
+from aiogram.types import (BusinessConnection, CallbackQuery, ErrorEvent, InlineKeyboardButton, InlineKeyboardMarkup,
+                           KeyboardButton, LabeledPrice, Message, PreCheckoutQuery, ReplyKeyboardMarkup)
 
-from app.bot.dialog import Dialog, Reply
+from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
 from app.bot.texts import MENU, t
-from app.repositories import UserRecord
 from app.security.telegram_auth import TelegramUser
 
 log = logging.getLogger("storyai.bot")
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
-MESSAGE_LIMIT = 4000  # Telegram allows 4096 UTF-16 units; emoji take two
+PAYLOAD = "premium30"
 
 
-async def _load_user(tg, dialog: Dialog) -> UserRecord | None:
-    if tg is None or tg.is_bot:
-        return None
-    return await dialog.services.users.upsert_from_telegram(TelegramUser(
-        id=tg.id, first_name=tg.first_name or "", last_name=tg.last_name, username=tg.username,
-        language_code=tg.language_code))
+def _tg_user(tg) -> TelegramUser:
+    return TelegramUser(id=tg.id, first_name=tg.first_name or "", last_name=tg.last_name, username=tg.username,
+                        language_code=tg.language_code)
 
 
-def _split(text: str) -> list[str]:
-    parts = []
-    while len(text) > MESSAGE_LIMIT:
-        cut = text.rfind("\n", 0, MESSAGE_LIMIT)
-        cut = cut if cut > 0 else MESSAGE_LIMIT
-        parts.append(text[:cut])
-        text = text[cut:].lstrip("\n")
-    return parts + [text]
-
-
-def _markup(reply: Reply, lang: str):
-    if reply.buttons:
+def _markup(out: Out):
+    if out.buttons:
         return InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text=label, callback_data=data) for label, data in row] for row in reply.buttons])
-    if reply.menu:
-        labels = list(MENU[lang].values())
+            [InlineKeyboardButton(text=label, callback_data=data) for label, data in row] for row in out.buttons])
+    if out.menu:
+        labels = list(MENU[out.menu].values())
         return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=[
             [KeyboardButton(text=x) for x in labels[i:i + 2]] for i in range(0, len(labels), 2)])
     return None
 
 
-async def _send(message: Message, reply: Reply, user: UserRecord) -> None:
-    markup = _markup(reply, user.language_code)
-    if reply.photo is not None:
-        ext = "png" if reply.photo.startswith(b"\x89PNG") else "jpg"
-        await message.answer_photo(BufferedInputFile(reply.photo, f"story.{ext}"), caption=reply.text, reply_markup=markup)
+async def _send(bot: Bot, outs: list[Out]) -> None:
+    for out in outs:
+        # plain text on purpose: customer and AI content is never interpreted as markup
+        await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out),
+                               business_connection_id=out.connection_id or None)
+
+
+def _can_reply(connection: BusinessConnection) -> bool:
+    rights = getattr(connection, "rights", None)  # newer Bot API; older versions had `can_reply`
+    return bool(rights.can_reply) if rights else bool(getattr(connection, "can_reply", False))
+
+
+async def _connect(bot: Bot, assistant: Assistant, connection: BusinessConnection, announce: bool = True) -> None:
+    outs = await assistant.on_connection(_tg_user(connection.user), connection.id, connection.is_enabled,
+                                         _can_reply(connection))
+    assistant.save()
+    if announce:
+        await _send(bot, outs)
+
+
+@router.business_connection()
+async def on_connection(connection: BusinessConnection, bot: Bot, assistant: Assistant):
+    await _connect(bot, assistant, connection)
+
+
+@router.business_message()
+async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
+    connection_id = message.business_connection_id
+    if assistant.store.by_connection(connection_id) is None:  # the connection update can be missed
+        await _connect(bot, assistant, await bot.get_business_connection(connection_id), announce=False)
+    sender = message.from_user
+    if sender is None or sender.is_bot:
         return
-    parts = _split(reply.text)
-    for index, part in enumerate(parts):
-        # plain text on purpose: user and AI content is never interpreted as markup
-        await message.answer(part, reply_markup=markup if index == len(parts) - 1 else None)
+    outs = await assistant.on_customer_message(
+        connection_id, message.chat.id, sender.id, sender.full_name, message.text or message.caption or "",
+        by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds)
+    await _send(bot, outs)
+    assistant.save()
+
+
+@router.pre_checkout_query()
+async def on_pre_checkout(query: PreCheckoutQuery, assistant: Assistant):
+    valid = (query.invoice_payload == PAYLOAD and query.currency == "XTR"
+             and query.total_amount == assistant.settings.premium_stars)
+    await query.answer(ok=valid, error_message=None if valid else "Please request a new invoice: /premium")
+
+
+@router.message(F.successful_payment)
+async def on_paid(message: Message, bot: Bot, assistant: Assistant):
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    outs = await assistant.grant_premium(user, message.successful_payment.telegram_payment_charge_id)
+    assistant.save()  # before the confirmation: the purchase must not be lost
+    await _send(bot, outs)
 
 
 @router.message()
-async def on_message(message: Message, dialog: Dialog):
-    user = await _load_user(message.from_user, dialog)
-    if user is None:
+async def on_message(message: Message, bot: Bot, assistant: Assistant):
+    if message.from_user is None or message.from_user.is_bot:
         return
-    async for reply in dialog.on_text(user, message.text or ""):
-        await _send(message, reply, user)
-    dialog.services.save()
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    await _send(bot, await assistant.on_text(user, message.text or ""))
+    assistant.save()
 
 
 @router.callback_query()
-async def on_callback(callback: CallbackQuery, dialog: Dialog):
-    await callback.answer()  # first: generation may take longer than Telegram allows for the answer
-    user = await _load_user(callback.from_user, dialog)
-    if user is None or callback.message is None or callback.message.chat.type != ChatType.PRIVATE:
+async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
+    await callback.answer()
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(callback.from_user))
+    if callback.data == "buy" and not user.is_banned:
+        await bot.send_invoice(
+            chat_id=user.telegram_id, title="Premium", description=t(user.language_code, "invoice", days=PREMIUM_DAYS),
+            payload=PAYLOAD, currency="XTR", provider_token="",
+            prices=[LabeledPrice(label="Premium", amount=assistant.settings.premium_stars)])
         return
-    async for reply in dialog.on_button(user, callback.data or ""):
-        await _send(callback.message, reply, user)
-    dialog.services.save()
+    await _send(bot, await assistant.on_button(user, callback.data or ""))
+    assistant.save()
 
 
 @router.errors()
 async def on_error(event: ErrorEvent):
     log.error("update failed", exc_info=event.exception)
-    message = event.update.message or (event.update.callback_query and event.update.callback_query.message)
-    if message:
-        await message.answer(t("uz", "error"))

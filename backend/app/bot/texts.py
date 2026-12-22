@@ -1,95 +1,138 @@
-"""Bot texts in Uzbek (Latin), Russian and English, plus pure formatting helpers.
-
-Plain text only (no parse mode) on purpose: user-generated titles are shown in
-/history and must never be interpreted as markup.
-"""
+"""Bot texts (plain text only) in Uzbek, Russian and English."""
 from __future__ import annotations
 
-SLOGAN = {"uz": "Yarat. Top. Ulash.", "ru": "Создавай. Находи. Делись.", "en": "Create. Discover. Share."}
-
 TEXTS: dict[str, dict[str, str]] = {
-    "uz": {
-        "history_header": "Oxirgi natijalaringiz:",
-        "premium": "Tariflar (test narxlar, oyiga):\n• Pro: {pro} so'm\n• Business: {business} so'm\nTo'lov hozircha yoqilmagan, tez orada qo'shiladi.",
-        "language_prompt": "Tilni tanlang:",
-        "language_set": "Til o'zgartirildi: O'zbekcha ✅",
-        "settings": "Sozlamalar\nTil: {language}\nTarif: {plan}\nBugungi foydalanish:\n{usage}",
-        "banned": "Hisobingiz vaqtincha cheklangan.",
-        "error": "Xatolik yuz berdi. Keyinroq urinib ko'ring.",
-        "slow_down": "Juda tez. Biroz kuting.",
+    'uz': {
+        'welcome': "Salom, {name}! 👋\nMen shaxsiy chatlaringizga siz yozgan ma'lumot asosida javob beraman.\n\n1) 📝 Ma'lumotlar bo'limiga o'zingiz yoki o'quv markazingiz haqida yozing.\n2) Telegram → Sozlamalar → Telegram Business → Chatbotlar (yoki Profilni tahrirlash → Chatni avtomatlashtirish) bo'limiga bot username'ini kiriting va javob yozishga ruxsat bering.\n3) Rejimni tanlang.\n\nDiqqat: mijoz xabarlari javob tayyorlash uchun AI xizmatiga yuboriladi.",
+        'help': "/info · /mode · /status · /premium · /language · /paysupport\nBot faqat siz yozgan ma'lumotga tayanadi. Bilmasa, sizga xabar beradi.",
+        'use_menu': 'Menyudan tanlang 👇',
+        'ask_info': "Kurslar, narxlar, jadval, manzil, telefon va ko'p so'raladigan savollarga javoblarni bitta xabarda yozib yuboring.",
+        'info_current': "\n\nHozirgi ma'lumot:\n{info}",
+        'info_saved': '✅ Saqlandi.',
+        'info_length': "Matn 20 dan {limit} belgigacha bo'lishi kerak.",
+        'mode_prompt': 'Javob rejimini tanlang:',
+        'mode_draft': 'Avval men tasdiqlayman',
+        'mode_auto': 'Avtomatik javob',
+        'mode_off': "O'chirilgan",
+        'mode_set': 'Rejim: {mode}',
+        'status': "Akkaunt ulangan: {connected}\nRejim: {mode}\nMa'lumot kiritilgan: {info}\nTarif: {plan}\nBugungi javoblar: {used}/{limit}",
+        'yes': 'ha',
+        'no': "yo'q",
+        'premium': "⭐ Premium, {days} kun: {stars} Stars\n• kuniga 500 ta javob (bepulda 30 ta)\n• 8000 belgigacha ma'lumot (bepulda 1500)",
+        'buy': 'Sotib olish: {stars} ⭐',
+        'invoice': '{days} kunlik Premium',
+        'premium_on': '🎉 Premium {days} kunga yoqildi.',
+        'paysupport': "To'lov bo'yicha savollar: {contact}",
+        'no_contact': 'bot administratori',
+        'language_prompt': 'Tilni tanlang:',
+        'language_set': "Til o'zgartirildi ✅",
+        'banned': 'Hisobingiz cheklangan.',
+        'expired': 'Bu tugma eskirgan.',
+        'connected': "✅ Akkaunt ulandi. 📝 Ma'lumotlarni kiriting va rejimni tanlang.",
+        'connected_no_rights': 'Akkaunt ulandi, lekin javob yozishga ruxsat berilmagan. Telegram sozlamalarida ruxsatni yoqing.',
+        'disconnected': 'Akkaunt uzildi.',
+        'not_connected': "Akkaunt ulanmagan yoki ruxsat yo'q.",
+        'draft': '💬 {who}:\n{message}\n\n✍️ Taklif qilingan javob:\n{reply}',
+        'send': '✅ Yuborish',
+        'drop': '❌ Kerak emas',
+        'draft_sent': 'Yuborildi.',
+        'draft_dropped': 'Bekor qilindi.',
+        'needs_you': "❗ {who} ga o'zingiz javob bering:\n{message}",
+        'quota': 'Bugungi javob limiti tugadi. /premium',
+        'ai_down': "AI xizmati javob bermayapti. Mijozlarga o'zingiz javob bering.",
     },
-    "ru": {
-        "history_header": "Ваши последние результаты:",
-        "premium": "Тарифы (тестовые цены, в месяц):\n• Pro: {pro} сум\n• Business: {business} сум\nОплата пока не включена, скоро появится.",
-        "language_prompt": "Выберите язык:",
-        "language_set": "Язык изменён: Русский ✅",
-        "settings": "Настройки\nЯзык: {language}\nТариф: {plan}\nИспользование сегодня:\n{usage}",
-        "banned": "Ваш аккаунт временно ограничен.",
-        "error": "Произошла ошибка. Попробуйте позже.",
-        "slow_down": "Слишком быстро. Подождите немного.",
+    'ru': {
+        'welcome': 'Привет, {name}! 👋\nЯ отвечаю в ваших личных чатах на основе информации, которую вы напишете.\n\n1) В разделе 📝 Информация напишите о себе или об учебном центре.\n2) Telegram → Настройки → Telegram для бизнеса → Чат-боты (или Изменить профиль → Автоматизация чатов): укажите username бота и разрешите отвечать.\n3) Выберите режим.\n\nВнимание: сообщения клиентов отправляются в AI-сервис для подготовки ответа.',
+        'help': '/info · /mode · /status · /premium · /language · /paysupport\nБот опирается только на вашу информацию. Если не знает, сообщит вам.',
+        'use_menu': 'Выберите в меню 👇',
+        'ask_info': 'Одним сообщением напишите курсы, цены, расписание, адрес, телефон и ответы на частые вопросы.',
+        'info_current': '\n\nТекущая информация:\n{info}',
+        'info_saved': '✅ Сохранено.',
+        'info_length': 'Текст должен быть от 20 до {limit} символов.',
+        'mode_prompt': 'Выберите режим ответов:',
+        'mode_draft': 'Сначала я подтверждаю',
+        'mode_auto': 'Автоответ',
+        'mode_off': 'Выключен',
+        'mode_set': 'Режим: {mode}',
+        'status': 'Аккаунт подключён: {connected}\nРежим: {mode}\nИнформация заполнена: {info}\nТариф: {plan}\nОтветов сегодня: {used}/{limit}',
+        'yes': 'да',
+        'no': 'нет',
+        'premium': '⭐ Premium на {days} дней: {stars} Stars\n• 500 ответов в день (бесплатно 30)\n• до 8000 символов информации (бесплатно 1500)',
+        'buy': 'Купить: {stars} ⭐',
+        'invoice': 'Premium на {days} дней',
+        'premium_on': '🎉 Premium включён на {days} дней.',
+        'paysupport': 'Вопросы по оплате: {contact}',
+        'no_contact': 'администратор бота',
+        'language_prompt': 'Выберите язык:',
+        'language_set': 'Язык изменён ✅',
+        'banned': 'Ваш аккаунт ограничен.',
+        'expired': 'Эта кнопка устарела.',
+        'connected': '✅ Аккаунт подключён. Заполните 📝 информацию и выберите режим.',
+        'connected_no_rights': 'Аккаунт подключён, но нет права отвечать. Включите его в настройках Telegram.',
+        'disconnected': 'Аккаунт отключён.',
+        'not_connected': 'Аккаунт не подключён или нет прав.',
+        'draft': '💬 {who}:\n{message}\n\n✍️ Предлагаемый ответ:\n{reply}',
+        'send': '✅ Отправить',
+        'drop': '❌ Не нужно',
+        'draft_sent': 'Отправлено.',
+        'draft_dropped': 'Отменено.',
+        'needs_you': '❗ Ответьте сами, {who}:\n{message}',
+        'quota': 'Дневной лимит ответов исчерпан. /premium',
+        'ai_down': 'AI-сервис не отвечает. Ответьте клиентам сами.',
     },
-    "en": {
-        "history_header": "Your latest results:",
-        "premium": "Plans (test prices, per month):\n• Pro: {pro} UZS\n• Business: {business} UZS\nPayments are not enabled yet; they are coming soon.",
-        "language_prompt": "Choose your language:",
-        "language_set": "Language changed: English ✅",
-        "settings": "Settings\nLanguage: {language}\nPlan: {plan}\nUsage today:\n{usage}",
-        "banned": "Your account is temporarily restricted.",
-        "error": "Something went wrong. Please try again later.",
-        "slow_down": "Too fast. Please wait a moment.",
+    'en': {
+        'welcome': "Hi, {name}! 👋\nI answer your private chats using the information you give me.\n\n1) In 📝 Information, describe yourself or your learning centre.\n2) Telegram → Settings → Telegram Business → Chatbots (or Edit profile → Chat automation): enter the bot's username and allow it to reply.\n3) Choose a mode.\n\nNote: customers' messages are sent to an AI service to prepare replies.",
+        'help': '/info · /mode · /status · /premium · /language · /paysupport\nThe bot relies only on your information and tells you when it cannot answer.',
+        'use_menu': 'Pick from the menu 👇',
+        'ask_info': 'Send one message with courses, prices, timetable, address, phone and answers to common questions.',
+        'info_current': '\n\nCurrent information:\n{info}',
+        'info_saved': '✅ Saved.',
+        'info_length': 'The text must be 20 to {limit} characters.',
+        'mode_prompt': 'Choose the reply mode:',
+        'mode_draft': 'I approve first',
+        'mode_auto': 'Auto reply',
+        'mode_off': 'Off',
+        'mode_set': 'Mode: {mode}',
+        'status': 'Account connected: {connected}\nMode: {mode}\nInformation filled in: {info}\nPlan: {plan}\nReplies today: {used}/{limit}',
+        'yes': 'yes',
+        'no': 'no',
+        'premium': '⭐ Premium, {days} days: {stars} Stars\n• 500 replies a day (30 free)\n• up to 8000 characters of information (1500 free)',
+        'buy': 'Buy: {stars} ⭐',
+        'invoice': 'Premium for {days} days',
+        'premium_on': '🎉 Premium is on for {days} days.',
+        'paysupport': 'Payment questions: {contact}',
+        'no_contact': 'the bot administrator',
+        'language_prompt': 'Choose your language:',
+        'language_set': 'Language changed ✅',
+        'banned': 'Your account is restricted.',
+        'expired': 'This button has expired.',
+        'connected': '✅ Account connected. Add your 📝 information and choose a mode.',
+        'connected_no_rights': 'Connected, but the bot may not reply. Enable that in Telegram settings.',
+        'disconnected': 'Account disconnected.',
+        'not_connected': 'The account is not connected or the permission is missing.',
+        'draft': '💬 {who}:\n{message}\n\n✍️ Suggested reply:\n{reply}',
+        'send': '✅ Send',
+        'drop': '❌ Discard',
+        'draft_sent': 'Sent.',
+        'draft_dropped': 'Discarded.',
+        'needs_you': '❗ Please answer {who} yourself:\n{message}',
+        'quota': "Today's reply limit is used up. /premium",
+        'ai_down': 'The AI service is not responding. Please answer customers yourself.',
     },
+}
+
+MENU = {
+    'uz': {'info': "📝 Ma'lumotlar", 'mode': '⚙️ Rejim', 'status': '📊 Holat', 'premium': '⭐ Premium', 'language': '🌐 Til', 'help': '❓ Yordam'},
+    'ru': {'info': '📝 Информация', 'mode': '⚙️ Режим', 'status': '📊 Статус', 'premium': '⭐ Премиум', 'language': '🌐 Язык', 'help': '❓ Помощь'},
+    'en': {'info': '📝 Information', 'mode': '⚙️ Mode', 'status': '📊 Status', 'premium': '⭐ Premium', 'language': '🌐 Language', 'help': '❓ Help'},
 }
 
 LANGUAGE_NAMES = {"uz": "O'zbekcha", "ru": "Русский", "en": "English"}
-PLAN_NAMES = {"free": "Free", "pro": "Pro", "business": "Business"}
+PLAN_NAMES = {"free": "Free", "pro": "Premium", "business": "Business"}
 
 
 def t(lang: str, key: str, **kwargs) -> str:
-    table = TEXTS.get(lang) or TEXTS["uz"]
-    return table[key].format(**kwargs)
-
-
-_FLOW_TEXTS = {'uz': {'welcome': "Salom, {name}! 👋\nStory AI: g'oyalar, matnlar, rasmlar va video havolalari shu yerda, chatda.\n{slogan}", 'menu': 'Pastdagi menyudan tanlang 👇', 'history_empty': "Hozircha saqlangan natija yo'q.", 'help': "Menyudan bo'limni tanlang va savollarga javob bering.\n/ideas · /text · /image · /video · /history · /settings · /language · /premium · /cancel", 'cancelled': 'Bekor qilindi.', 'ask_category': "Qaysi turdagi story g'oyalari kerak?", 'ask_idea_topic': 'Mavzuni yozing:', 'skip': "O'tkazib yuborish", 'ask_kind': 'Qanday matn kerak?', 'ask_style': 'Uslubni tanlang:', 'ask_text_topic': "Matn nima haqida bo'lsin? Yozib yuboring:", 'ask_image_style': 'Rasm uslubini tanlang:', 'ask_ratio': "O'lchamni tanlang:", 'ask_image_prompt': 'Qanday rasm kerak? Tasvirlab yozing:', 'ask_video': 'Qanday video qidiramiz? Yozib yuboring (chiqish: /cancel).', 'need_text': 'Iltimos, matn yuboring.', 'bad_input': 'Juda qisqa yoki juda uzun. Qaytadan yozing.', 'busy': "Oldingi so'rov hali bajarilyapti, biroz kuting.", 'working': '⏳ Tayyorlayapman...', 'working_image': '⏳ Rasm chizilyapti, bu 1–2 daqiqa olishi mumkin...', 'done': '✅ Tayyor', 'again': '🔁 Yana yaratish', 'no_videos': "Hech narsa topilmadi. Boshqa so'z bilan urinib ko'ring.", 'video_note': 'Videolar mualliflariga tegishli, havolalar asl manbaga olib boradi.', 'quota': "Tarifingiz bo'yicha bugungi limit tugadi. Ertaga urinib ko'ring yoki /premium.", 'unavailable': "Xizmat hozir ishlamayapti. Birozdan so'ng urinib ko'ring. Limitingiz sarflanmadi.", 'not_configured': "Bu bo'lim hali sozlanmagan.", 'not_found': 'Topilmadi.', 'deleted': "O'chirildi.", 'delete': "🗑 O'chirish", 'expired': 'Bu tugma eskirgan. Menyudan qaytadan boshlang.', 'image_failed_timeout': "Rasm juda uzoq yaratildi. Qayta urinib ko'ring. Limitingiz sarflanmadi.", 'image_failed_provider_error': 'Rasm xizmati ishlamayapti. Limitingiz sarflanmadi.', 'image_failed_invalid_image': 'Rasm yaroqsiz chiqdi. Limitingiz sarflanmadi.', 'image_failed_internal_error': 'Xatolik yuz berdi. Limitingiz sarflanmadi.'},
- 'ru': {'welcome': 'Привет, {name}! 👋\nStory AI: идеи, тексты, изображения и ссылки на видео прямо в чате.\n{slogan}', 'menu': 'Выберите раздел в меню ниже 👇', 'history_empty': 'Сохранённых результатов пока нет.', 'help': 'Выберите раздел в меню и отвечайте на вопросы.\n/ideas · /text · /image · /video · /history · /settings · /language · /premium · /cancel', 'cancelled': 'Отменено.', 'ask_category': 'Какие идеи для сторис нужны?', 'ask_idea_topic': 'Напишите тему:', 'skip': 'Пропустить', 'ask_kind': 'Какой текст нужен?', 'ask_style': 'Выберите стиль:', 'ask_text_topic': 'О чём должен быть текст? Напишите:', 'ask_image_style': 'Выберите стиль изображения:', 'ask_ratio': 'Выберите формат:', 'ask_image_prompt': 'Опишите, какое изображение нужно:', 'ask_video': 'Какое видео ищем? Напишите (выход: /cancel).', 'need_text': 'Пожалуйста, отправьте текст.', 'bad_input': 'Слишком коротко или слишком длинно. Напишите ещё раз.', 'busy': 'Предыдущий запрос ещё выполняется, подождите.', 'working': '⏳ Готовлю...', 'working_image': '⏳ Рисую, это может занять 1–2 минуты...', 'done': '✅ Готово', 'again': '🔁 Создать ещё', 'no_videos': 'Ничего не найдено. Попробуйте другие слова.', 'video_note': 'Видео принадлежат авторам, ссылки ведут на источник.', 'quota': 'Дневной лимит вашего тарифа исчерпан. Попробуйте завтра или /premium.', 'unavailable': 'Сервис сейчас недоступен. Попробуйте позже. Лимит не списан.', 'not_configured': 'Этот раздел ещё не настроен.', 'not_found': 'Не найдено.', 'deleted': 'Удалено.', 'delete': '🗑 Удалить', 'expired': 'Эта кнопка устарела. Начните заново из меню.', 'image_failed_timeout': 'Изображение создавалось слишком долго. Лимит не списан.', 'image_failed_provider_error': 'Сервис изображений недоступен. Лимит не списан.', 'image_failed_invalid_image': 'Получилось неподходящее изображение. Лимит не списан.', 'image_failed_internal_error': 'Произошла ошибка. Лимит не списан.'},
- 'en': {'welcome': 'Hi, {name}! 👋\nStory AI: ideas, texts, images and video links right here in the chat.\n{slogan}', 'menu': 'Pick a section from the menu below 👇', 'history_empty': 'No saved results yet.', 'help': 'Pick a section in the menu and answer the questions.\n/ideas · /text · /image · /video · /history · /settings · /language · /premium · /cancel', 'cancelled': 'Cancelled.', 'ask_category': 'What kind of story ideas?', 'ask_idea_topic': 'Type the topic:', 'skip': 'Skip', 'ask_kind': 'What kind of text?', 'ask_style': 'Choose a style:', 'ask_text_topic': 'What should the text be about?', 'ask_image_style': 'Choose an image style:', 'ask_ratio': 'Choose a format:', 'ask_image_prompt': 'Describe the image you want:', 'ask_video': 'What video are we looking for? (exit: /cancel)', 'need_text': 'Please send text.', 'bad_input': 'Too short or too long. Please retype.', 'busy': 'Your previous request is still running, please wait.', 'working': '⏳ Working on it...', 'working_image': '⏳ Drawing, this may take 1–2 minutes...', 'done': '✅ Done', 'again': '🔁 Create more', 'no_videos': 'Nothing found. Try different words.', 'video_note': 'Videos belong to their owners; links go to the original source.', 'quota': "You've used today's limit for your plan. Try tomorrow or see /premium.", 'unavailable': 'The service is unavailable right now. Try later. Your quota was not used.', 'not_configured': 'This section is not configured yet.', 'not_found': 'Not found.', 'deleted': 'Deleted.', 'delete': '🗑 Delete', 'expired': 'This button has expired. Start again from the menu.', 'image_failed_timeout': 'The image took too long. Your quota was not used.', 'image_failed_provider_error': 'The image service is unavailable. Your quota was not used.', 'image_failed_invalid_image': 'The image was not usable. Your quota was not used.', 'image_failed_internal_error': 'Something went wrong. Your quota was not used.'}}
-for _lang, _table in _FLOW_TEXTS.items():
-    TEXTS[_lang].update(_table)
-
-MENU = {
-    'uz': {'ideas': "💡 G'oyalar", 'text': '✍️ Matn', 'image': '🖼 Rasm', 'video': '🎬 Video', 'history': '🗂 Tarix', 'settings': '⚙️ Sozlamalar'},
-    'ru': {'ideas': '💡 Идеи', 'text': '✍️ Текст', 'image': '🖼 Картинка', 'video': '🎬 Видео', 'history': '🗂 История', 'settings': '⚙️ Настройки'},
-    'en': {'ideas': '💡 Ideas', 'text': '✍️ Text', 'image': '🖼 Image', 'video': '🎬 Video', 'history': '🗂 History', 'settings': '⚙️ Settings'},
-}
-
-CATEGORY_NAMES = {
-    'uz': {'personal_life': 'Shaxsiy hayot', 'daily_lifestyle': 'Kundalik hayot', 'motivation': 'Motivatsiya', 'friendship': "Do'stlik", 'birthday': "Tug'ilgan kun", 'love': 'Sevgi', 'travel': 'Sayohat', 'food': 'Taom', 'fashion': 'Moda', 'technology': 'Texnologiya', 'cars': 'Mashinalar', 'business': 'Biznes', 'products': 'Mahsulotlar', 'sales': 'Savdo', 'education': "Ta'lim", 'entertainment': "Ko'ngilochar", 'custom': "O'z mavzum"},
-    'ru': {'personal_life': 'Личная жизнь', 'daily_lifestyle': 'Будни', 'motivation': 'Мотивация', 'friendship': 'Дружба', 'birthday': 'День рождения', 'love': 'Любовь', 'travel': 'Путешествия', 'food': 'Еда', 'fashion': 'Мода', 'technology': 'Технологии', 'cars': 'Авто', 'business': 'Бизнес', 'products': 'Товары', 'sales': 'Продажи', 'education': 'Образование', 'entertainment': 'Развлечения', 'custom': 'Своя тема'},
-    'en': {'personal_life': 'Personal life', 'daily_lifestyle': 'Daily life', 'motivation': 'Motivation', 'friendship': 'Friendship', 'birthday': 'Birthday', 'love': 'Love', 'travel': 'Travel', 'food': 'Food', 'fashion': 'Fashion', 'technology': 'Technology', 'cars': 'Cars', 'business': 'Business', 'products': 'Products', 'sales': 'Sales', 'education': 'Education', 'entertainment': 'Entertainment', 'custom': 'My own topic'},
-}
-
-KIND_NAMES = {
-    'uz': {'instagram_story': 'Instagram story', 'telegram_story': 'Telegram story', 'caption': 'Caption', 'post_description': 'Post matni', 'headline': 'Sarlavha', 'quote': 'Iqtibos', 'ad_copy': 'Reklama matni', 'product_description': 'Mahsulot tavsifi', 'call_to_action': 'Harakatga chaqiriq', 'hashtags': 'Hashtaglar'},
-    'ru': {'instagram_story': 'Instagram сторис', 'telegram_story': 'Telegram сторис', 'caption': 'Подпись', 'post_description': 'Текст поста', 'headline': 'Заголовок', 'quote': 'Цитата', 'ad_copy': 'Реклама', 'product_description': 'Описание товара', 'call_to_action': 'Призыв', 'hashtags': 'Хештеги'},
-    'en': {'instagram_story': 'Instagram story', 'telegram_story': 'Telegram story', 'caption': 'Caption', 'post_description': 'Post text', 'headline': 'Headline', 'quote': 'Quote', 'ad_copy': 'Ad copy', 'product_description': 'Product description', 'call_to_action': 'Call to action', 'hashtags': 'Hashtags'},
-}
-
-STYLE_NAMES = {
-    'uz': {'professional': 'Professional', 'minimalist': 'Minimal', 'funny': 'Kulgili', 'emotional': 'Hissiyotli', 'motivational': 'Motivatsion', 'luxury': 'Hashamatli', 'friendly': 'Samimiy', 'business': 'Biznes', 'trendy': 'Trend', 'creative': 'Kreativ'},
-    'ru': {'professional': 'Профессиональный', 'minimalist': 'Минимализм', 'funny': 'Смешной', 'emotional': 'Эмоциональный', 'motivational': 'Мотивирующий', 'luxury': 'Люкс', 'friendly': 'Дружелюбный', 'business': 'Деловой', 'trendy': 'Трендовый', 'creative': 'Креативный'},
-    'en': {'professional': 'Professional', 'minimalist': 'Minimalist', 'funny': 'Funny', 'emotional': 'Emotional', 'motivational': 'Motivational', 'luxury': 'Luxury', 'friendly': 'Friendly', 'business': 'Business', 'trendy': 'Trendy', 'creative': 'Creative'},
-}
-
-IMAGE_STYLE_NAMES = {
-    'uz': {'minimalist': 'Minimal', 'cinematic': 'Kino', 'luxury': 'Hashamat', 'modern': 'Zamonaviy', 'futuristic': 'Futuristik', 'editorial': 'Jurnal', 'realistic': 'Realistik', '3d': '3D', 'artistic': 'Badiiy'},
-    'ru': {'minimalist': 'Минимализм', 'cinematic': 'Кино', 'luxury': 'Люкс', 'modern': 'Модерн', 'futuristic': 'Футуризм', 'editorial': 'Журнал', 'realistic': 'Реализм', '3d': '3D', 'artistic': 'Арт'},
-    'en': {'minimalist': 'Minimal', 'cinematic': 'Cinematic', 'luxury': 'Luxury', 'modern': 'Modern', 'futuristic': 'Futuristic', 'editorial': 'Editorial', 'realistic': 'Realistic', '3d': '3D', 'artistic': 'Artistic'},
-}
-
-USAGE_NAMES = {
-    "uz": {"ideas": "G'oyalar", "text": "Matn", "image": "Rasm", "video_search": "Video qidiruv", "reel": "Reel"},
-    "ru": {"ideas": "Идеи", "text": "Тексты", "image": "Картинки", "video_search": "Поиск видео", "reel": "Reel"},
-    "en": {"ideas": "Ideas", "text": "Texts", "image": "Images", "video_search": "Video search", "reel": "Reel"},
-}
+    return (TEXTS.get(lang) or TEXTS["uz"])[key].format(**kwargs)
 
 
 def menu_action(text: str) -> str | None:
@@ -99,32 +142,3 @@ def menu_action(text: str) -> str | None:
             if text == label:
                 return action
     return None
-
-
-def format_idea(number: int, idea: dict, lang: str) -> str:
-    lines = [f"{number}. {idea['title']}", "", idea["text"], ""]
-    lines += [f"• {step}" for step in idea["structure"]]
-    lines += ["", f"🎨 {idea['visual_suggestion']}", f"🖼 {idea['background']}"]
-    if idea.get("call_to_action"):
-        lines.append(f"👉 {idea['call_to_action']}")
-    return "\n".join(lines)
-
-
-def format_variants(variants: list[str], hashtags: list[str]) -> list[str]:
-    tags = "\n\n" + " ".join(hashtags) if hashtags else ""
-    return [variant + tags for variant in variants]
-
-
-def format_videos(results: list[dict], lang: str) -> str:
-    blocks = []
-    for n, r in enumerate(results, 1):
-        seconds = r.get("duration_seconds")
-        length = f" · {seconds // 60}:{seconds % 60:02d}" if seconds else ""
-        blocks.append(f"{n}. {r['title']}\n{r['channel']} ({r['source']}){length}\n{r['url']}")
-    return "\n\n".join(blocks) + "\n\n" + t(lang, "video_note")
-
-
-def format_usage(snapshot: dict, lang: str = "uz") -> str:
-    names = USAGE_NAMES.get(lang, USAGE_NAMES["uz"])
-    return "\n".join(f"• {names.get(name, name)}: {f['used']}/{f['limit']}"
-                     for name, f in snapshot["features"].items() if f["limit"] > 0 and name != "reel") or "-"

@@ -16,9 +16,9 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.ai.prompts import ideas_prompt, text_prompt
+from app.ai.prompts import ideas_prompt, reply_prompt, text_prompt
 from app.ai.providers import ProviderError, TextProvider
-from app.ai.schemas import IdeasOutput, IdeasRequest, TextOutput, TextRequest
+from app.ai.schemas import IdeasOutput, IdeasRequest, ReplyOutput, TextOutput, TextRequest
 from app.errors import ServiceUnavailable
 
 log = logging.getLogger("storyai.ai")
@@ -55,6 +55,10 @@ class AIService:
     @property
     def text_configured(self) -> bool:
         return bool(self._text)
+
+    async def generate_reply(self, info: str, history: list[tuple[str, str]], message: str) -> Generation[ReplyOutput]:
+        system, user = reply_prompt(info, history, message)
+        return await self._structured(system, user, ReplyOutput)
 
     async def generate_ideas(self, req: IdeasRequest) -> Generation[IdeasOutput]:
         system, user = ideas_prompt(req)

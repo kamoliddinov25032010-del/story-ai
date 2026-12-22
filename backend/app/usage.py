@@ -30,15 +30,15 @@ class Limit:
 DEFAULT_LIMITS: dict[str, dict[str, Limit]] = {
     "free": {
         "ideas": Limit("day", 5), "text": Limit("day", 10), "image": Limit("day", 3),
-        "video_search": Limit("day", 10), "reel": Limit("day", 0),
+        "video_search": Limit("day", 10), "reply": Limit("day", 30), "reel": Limit("day", 0),
     },
     "pro": {
         "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
-        "video_search": Limit("day", 60), "reel": Limit("day", 10),
+        "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
     },
     "business": {
         "ideas": Limit("day", 100), "text": Limit("day", 300), "image": Limit("day", 80),
-        "video_search": Limit("day", 200), "reel": Limit("day", 40),
+        "video_search": Limit("day", 200), "reply": Limit("day", 2000), "reel": Limit("day", 40),
     },
 }
 

@@ -1,0 +1,226 @@
+"""The auto-reply assistant, independent of aiogram so it can be unit-tested."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+import uuid
+from collections import defaultdict, deque
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Callable
+
+from app.bot.store import AssistantStore, Owner
+from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
+from app.config import Settings
+from app.container import Services
+from app.errors import QuotaExceeded
+from app.repositories import UserRecord
+from app.security.telegram_auth import TelegramUser
+
+log = logging.getLogger("storyai.assistant")
+INFO_MAX = {"free": 1500, "pro": 8000, "business": 8000}
+MESSAGE_MAX = 1000
+OWNER_PAUSE_SECONDS = 600  # the owner is talking themselves: stay out of the way
+PREMIUM_DAYS = 30
+MAX_DRAFTS = 500
+
+
+@dataclass
+class Out:
+    """One thing to send. With `connection_id` it goes to a customer in the owner's name."""
+    chat_id: int
+    text: str
+    buttons: list[list[tuple[str, str]]] = field(default_factory=list)
+    menu: str = ""  # language of the main keyboard to attach
+    connection_id: str = ""
+
+
+@dataclass
+class Draft:
+    owner_id: int
+    connection_id: str
+    chat_id: int
+    text: str
+
+
+class Assistant:
+    def __init__(self, services: Services, settings: Settings, store: AssistantStore,
+                 clock: Callable[[], float] = time.monotonic):
+        self.services, self.settings, self.store, self._clock = services, settings, store, clock
+        self._waiting_info: set[int] = set()
+        self._drafts: dict[str, Draft] = {}
+        self._history: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=6))
+        self._latest: dict[tuple[int, int], int] = {}
+        self._paused: dict[tuple[int, int], float] = {}
+        self._notified: set[tuple[int, str]] = set()
+
+    def save(self) -> None:
+        self.services.save()
+        self.store.save()
+
+    # ------------------------------------------------------------ owner's own chat with the bot
+    def on_text(self, user: UserRecord, text: str):
+        return self._owner_command(user, (text or "").strip())
+
+    async def _owner_command(self, user: UserRecord, text: str) -> list[Out]:
+        lang, tg = user.language_code, user.telegram_id
+        if user.is_banned:
+            return [Out(tg, t(lang, "banned"))]
+        owner = self.store.owner(tg)
+        action = menu_action(text)
+        if text.startswith("/"):
+            action = text[1:].split()[0].split("@")[0].lower() if len(text) > 1 else "help"
+
+        if not action:
+            if tg not in self._waiting_info:
+                return [Out(tg, t(lang, "use_menu"), menu=lang)]
+            limit = INFO_MAX[await self.services.usage.plan_for(user.id)]
+            if not 20 <= len(text) <= limit:
+                return [Out(tg, t(lang, "info_length", limit=limit))]
+            owner.info = text
+            self._waiting_info.discard(tg)
+            return [Out(tg, t(lang, "info_saved"), menu=lang)]
+
+        self._waiting_info.discard(tg)
+        if action == "info":
+            self._waiting_info.add(tg)
+            current = t(lang, "info_current", info=owner.info[:3000]) if owner.info else ""
+            return [Out(tg, t(lang, "ask_info") + current)]
+        if action == "mode":
+            return [self._mode_menu(tg, lang, owner)]
+        if action == "status":
+            snap = await self.services.usage.snapshot(user.id)
+            used = snap["features"]["reply"]
+            return [Out(tg, t(lang, "status",
+                              connected=t(lang, "yes" if owner.connection_id and owner.can_reply else "no"),
+                              mode=t(lang, "mode_" + owner.mode), info=t(lang, "yes" if owner.info else "no"),
+                              plan=PLAN_NAMES[snap["plan"]], used=used["used"], limit=used["limit"]), menu=lang)]
+        if action == "premium":
+            return [Out(tg, t(lang, "premium", stars=self.settings.premium_stars, days=PREMIUM_DAYS),
+                        buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
+        if action == "language":
+            return [Out(tg, t(lang, "language_prompt"),
+                        buttons=[[(name, f"lang:{code}")] for code, name in LANGUAGE_NAMES.items()])]
+        if action == "paysupport":
+            contact = f"@{self.settings.support_username}" if self.settings.support_username else t(lang, "no_contact")
+            return [Out(tg, t(lang, "paysupport", contact=contact))]
+        if action == "start":
+            return [Out(tg, t(lang, "welcome", name=user.first_name or ""), menu=lang)]
+        return [Out(tg, t(lang, "help"), menu=lang)]
+
+    def _mode_menu(self, tg: int, lang: str, owner: Owner) -> Out:
+        buttons = [[(("✅ " if owner.mode == m else "") + t(lang, "mode_" + m), f"mode:{m}")] for m in ("draft", "auto", "off")]
+        return Out(tg, t(lang, "mode_prompt"), buttons=buttons)
+
+    async def on_button(self, user: UserRecord, data: str) -> list[Out]:
+        lang, tg = user.language_code, user.telegram_id
+        if user.is_banned:
+            return []
+        prefix, _, value = data.partition(":")
+        owner = self.store.owner(tg)
+        if prefix == "lang" and value in MENU:
+            await self.services.users.set_language(tg, value)
+            user.language_code = value
+            return [Out(tg, t(value, "language_set"), menu=value)]
+        if prefix == "mode" and value in ("draft", "auto", "off"):
+            owner.mode = value
+            return [Out(tg, t(lang, "mode_set", mode=t(lang, "mode_" + value)), menu=lang)]
+        if prefix in ("ok", "no"):
+            draft = self._drafts.get(value)
+            if draft is None or draft.owner_id != tg:  # only the owner can send their own draft
+                return [Out(tg, t(lang, "expired"))]
+            del self._drafts[value]
+            if prefix == "no":
+                return [Out(tg, t(lang, "draft_dropped"))]
+            if draft.connection_id != owner.connection_id or not owner.can_reply:
+                return [Out(tg, t(lang, "not_connected"))]
+            self._history[(tg, draft.chat_id)].append(("owner", draft.text))
+            return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"))]
+        return [Out(tg, t(lang, "expired"))]
+
+    # ------------------------------------------------------------ payments (Telegram Stars)
+    async def grant_premium(self, user: UserRecord, charge_id: str) -> list[Out]:
+        if charge_id not in self.store.payments:  # Telegram may deliver an update twice
+            plans = self.services.usage._plans
+            now = datetime.now(timezone.utc)
+            current = await plans.get_active_subscription(user.id)
+            start = max(now, current.expires_at) if current and current.expires_at else now
+            plans.set(user.id, "pro", start + timedelta(days=PREMIUM_DAYS))
+            self.store.payments.add(charge_id)
+        return [Out(user.telegram_id, t(user.language_code, "premium_on", days=PREMIUM_DAYS), menu=user.language_code)]
+
+    # ------------------------------------------------------------ business account
+    async def on_connection(self, owner_tg: TelegramUser, connection_id: str, enabled: bool, can_reply: bool) -> list[Out]:
+        user = await self.services.users.upsert_from_telegram(owner_tg)
+        owner = self.store.owner(owner_tg.id)
+        if not enabled:
+            if owner.connection_id == connection_id:
+                owner.connection_id, owner.can_reply = "", False
+            return [Out(owner_tg.id, t(user.language_code, "disconnected"))]
+        owner.connection_id, owner.can_reply = connection_id, can_reply
+        key = "connected" if can_reply else "connected_no_rights"
+        return [Out(owner_tg.id, t(user.language_code, key), menu=user.language_code)]
+
+    async def on_customer_message(self, connection_id: str, chat_id: int, sender_id: int, sender_name: str,
+                                  text: str, by_bot: bool = False, delay: float = 0.0) -> list[Out]:
+        owner = self.store.by_connection(connection_id)
+        if owner is None or by_bot:
+            return []
+        key = (owner.telegram_id, chat_id)
+        text = (text or "").strip()[:MESSAGE_MAX]
+        if sender_id == owner.telegram_id:  # the owner answered by hand
+            self._paused[key] = self._clock() + OWNER_PAUSE_SECONDS
+            self._latest[key] = self._latest.get(key, 0) + 1  # cancels a reply being prepared
+            if text:
+                self._history[key].append(("owner", text))
+            return []
+        if not text or owner.mode == "off" or not owner.info or not owner.can_reply:
+            return []
+        if self._paused.get(key, 0) > self._clock():
+            return []
+
+        history = list(self._history[key])
+        self._history[key].append(("customer", text))
+        number = self._latest[key] = self._latest.get(key, 0) + 1
+        if delay:
+            await asyncio.sleep(delay)
+        if self._latest[key] != number:  # a newer message will be answered instead
+            return []
+
+        user = await self.services.users.get_by_telegram_id(owner.telegram_id)
+        if user is None or user.is_banned:
+            return []
+        lang = user.language_code
+        try:
+            await self.services.usage.consume(user.id, "reply")
+        except QuotaExceeded:
+            return self._notify_once(owner.telegram_id, lang, "quota")
+        try:
+            result = (await self.services.ai.generate_reply(owner.info, history, text)).data
+        except Exception:
+            await self.services.usage.refund(user.id, "reply")
+            log.exception("reply failed owner=%s", owner.telegram_id)
+            return self._notify_once(owner.telegram_id, lang, "ai_down")
+        if self._latest[key] != number:
+            return []
+
+        who = (sender_name or "?")[:60]
+        if not result.can_answer or not result.reply:
+            return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text))]
+        if owner.mode == "auto":
+            self._history[key].append(("owner", result.reply))
+            return [Out(chat_id, result.reply, connection_id=connection_id)]
+        draft_id = uuid.uuid4().hex[:16]
+        if len(self._drafts) >= MAX_DRAFTS:
+            del self._drafts[next(iter(self._drafts))]
+        self._drafts[draft_id] = Draft(owner.telegram_id, connection_id, chat_id, result.reply)
+        return [Out(owner.telegram_id, t(lang, "draft", who=who, message=text, reply=result.reply),
+                    buttons=[[(t(lang, "send"), f"ok:{draft_id}"), (t(lang, "drop"), f"no:{draft_id}")]])]
+
+    def _notify_once(self, tg: int, lang: str, key: str) -> list[Out]:
+        mark = (tg, f"{key}:{datetime.now(timezone.utc):%Y-%m-%d}")
+        if mark in self._notified:
+            return []
+        self._notified.add(mark)
+        return [Out(tg, t(lang, key))]
