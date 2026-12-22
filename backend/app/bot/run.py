@@ -15,12 +15,27 @@ from aiogram.types import BotCommand, MenuButtonCommands
 
 from app.bot.assistant import Assistant
 from app.bot.store import AssistantStore
-from app.bot.handlers import router
+from app.bot.handlers import router, send
 from app.config import Settings, load_dotenv
 from app.container import build_services
 
 COMMANDS = [("start", "Start"), ("info", "My information"), ("mode", "Reply mode"), ("status", "Status"),
-            ("premium", "Premium"), ("language", "Language"), ("paysupport", "Payment support"), ("help", "Help")]
+            ("premium", "Premium"), ("report", "Daily report"), ("language", "Language"), ("paysupport", "Payment support"), ("help", "Help")]
+
+
+async def scheduler(bot: Bot, assistant: Assistant) -> None:
+    while True:
+        await asyncio.sleep(60)
+        try:
+            outs = await assistant.tick()
+            assistant.save()
+            for out in outs:  # one blocked chat must not stop the others
+                try:
+                    await send(bot, [out])
+                except Exception:
+                    logging.getLogger("storyai.bot").exception("scheduled send failed")
+        except Exception:
+            logging.getLogger("storyai.bot").exception("scheduler failed")
 
 
 async def main() -> None:
@@ -41,14 +56,16 @@ async def main() -> None:
 
     bot = Bot(settings.telegram_bot_token)
     dp = Dispatcher()
-    dp["assistant"] = Assistant(services, settings, store)
+    assistant = dp["assistant"] = Assistant(services, settings, store)
     dp.include_router(router)
     await bot.delete_webhook()  # polling does not work while a webhook is set
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+    task = asyncio.create_task(scheduler(bot, assistant))
     try:
         await dp.start_polling(bot)
     finally:
+        task.cancel()
         services.save()
         store.save()
         await bot.session.close()

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 
@@ -14,6 +14,19 @@ class Owner:
     mode: str = "draft"  # off | draft | auto
     connection_id: str = ""
     can_reply: bool = False
+    rights: list[str] = field(default_factory=list)  # profile parts the bot may edit: name, bio, photo
+    work_start: int = -1  # minutes after local midnight, -1 = not set
+    work_end: int = -1
+    reply_when: str = ""  # "" always | inside | outside work hours
+    bio_work: str = ""
+    bio_off: str = ""
+    bio_applied: str = ""
+    tone: str = "normal"
+    quick: dict[str, str] = field(default_factory=dict)
+    stats_day: str = ""
+    answered: int = 0
+    unanswered: list[str] = field(default_factory=list)
+    report_sent: str = ""
 
 
 class AssistantStore:
