@@ -212,6 +212,12 @@ LANGUAGE_NAMES = {"uz": "O'zbekcha", "ru": "Русский", "en": "English"}
 PLAN_NAMES = {"free": "Free", "pro": "Premium", "business": "Business"}
 
 
+from app.bot.extras import NEW_TEXTS  # noqa: E402  (merged here so every language has every key)
+
+for _lang, _table in NEW_TEXTS.items():
+    TEXTS[_lang].update(_table)
+
+
 def t(lang: str, key: str, **kwargs) -> str:
     return (TEXTS.get(lang) or TEXTS["uz"])[key].format(**kwargs)
 

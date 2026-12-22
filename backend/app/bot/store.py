@@ -35,6 +35,8 @@ class Owner:
     answered: int = 0
     unanswered: list[str] = field(default_factory=list)
     report_sent: str = ""
+    setup_step: int = -1  # -1 = not in the setup wizard; otherwise the question index
+    setup_answers: list[str] = field(default_factory=list)
 
 
 class AssistantStore:
@@ -43,11 +45,15 @@ class AssistantStore:
         self.owners: dict[int, Owner] = {}
         self.payments: set[str] = set()
         self.drafts: dict[str, Draft] = {}  # pending replies waiting for the owner's "send"
+        self.feedback: list[dict] = []  # {telegram_id, name, text, at}
+        self.payment_log: list[dict] = []  # {telegram_id, stars, days, source, at}
         if self._path and self._path.exists():
             data = json.loads(self._path.read_text(encoding="utf-8"))
             self.owners = {row["telegram_id"]: Owner(**row) for row in data["owners"]}
             self.payments = set(data["payments"])
             self.drafts = {key: Draft(**row) for key, row in data.get("drafts", {}).items()}
+            self.feedback = data.get("feedback", [])
+            self.payment_log = data.get("payment_log", [])
 
     def owner(self, telegram_id: int) -> Owner:
         return self.owners.setdefault(telegram_id, Owner(telegram_id))
@@ -62,6 +68,7 @@ class AssistantStore:
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"owners": [asdict(o) for o in self.owners.values()],
                                    "payments": sorted(self.payments),
-                                   "drafts": {k: asdict(d) for k, d in self.drafts.items()}},
+                                   "drafts": {k: asdict(d) for k, d in self.drafts.items()},
+                                   "feedback": self.feedback, "payment_log": self.payment_log},
                                   ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, self._path)

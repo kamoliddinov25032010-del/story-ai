@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from app.bot.premium import COMMANDS as PREMIUM_COMMANDS, TONES, PremiumFeatures, in_work_hours, quick_answer
+from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
+from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
+                             quick_answer)
 from app.bot.store import AssistantStore, Draft, Owner
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
 from app.config import Settings
@@ -60,6 +62,8 @@ class Assistant(PremiumFeatures):
         self._notified: set[tuple[int, str]] = set()
         self._seen: dict[tuple[int, int], float] = {}  # last activity per customer chat, for pruning
         self._customer_hits: dict[tuple[int, int], deque] = defaultdict(deque)
+        self._waiting_feedback: set[int] = set()
+        self._waiting_faq: dict[int, str] = {}
 
     @property
     def _drafts(self) -> dict[str, Draft]:
@@ -86,6 +90,13 @@ class Assistant(PremiumFeatures):
             action = text[1:].split()[0].split("@")[0].lower() if len(text) > 1 else "help"
 
         if not action:
+            if owner.setup_step >= 0:
+                return await self._setup_answer(user, owner, text)
+            if tg in self._waiting_feedback:
+                self._waiting_feedback.discard(tg)
+                return self._feedback(user, text)
+            if tg in self._waiting_faq:
+                return await self._faq_save(user, owner, self._waiting_faq.pop(tg), text)
             if tg not in self._waiting_info:
                 return [Out(tg, t(lang, "use_menu"), menu=lang)]
             limit = INFO_MAX[await self.services.usage.plan_for(user.id)]
@@ -97,6 +108,27 @@ class Assistant(PremiumFeatures):
 
         self._waiting_info.discard(tg)
         self._waiting_photo.discard(tg)
+        self._waiting_feedback.discard(tg)
+        self._waiting_faq.pop(tg, None)
+        owner.setup_step = -1  # choosing another command leaves the setup wizard
+        if action in ADMIN_COMMANDS:
+            if tg not in self.settings.admin_telegram_ids:
+                return [Out(tg, t(lang, "help"), menu=lang)]  # admin commands stay hidden from others
+            return await self._admin(user, action, arg)
+        if action == "setup":
+            owner.setup_step, owner.setup_answers = 0, []
+            return [Out(tg, t(lang, "setup_intro") + "\n\n" + t(lang, "setup_q0"))]
+        if action == "guide":
+            return [Out(tg, t(lang, "guide"), menu=lang)]
+        if action == "feedback":
+            self._waiting_feedback.add(tg)
+            return [Out(tg, t(lang, "feedback_ask"))]
+        if action == "faq":
+            if not await self.is_premium(user):
+                return [Out(tg, t(lang, "premium_only"),
+                            buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
+            return [Out(tg, t(lang, "faq_intro"),
+                        buttons=[[(t(lang, "faq_" + topic), f"faq:{topic}")] for topic in FAQ_TOPICS])]
         if action in PREMIUM_COMMANDS:
             return await self.premium_command(user, action, arg)
         if action == "tools":
@@ -156,6 +188,11 @@ class Assistant(PremiumFeatures):
             self._history[(tg, draft.chat_id)].append(("owner", draft.text))
             self.count_answer(owner)
             return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"))]
+        if prefix == "faq" and value in FAQ_TOPICS:
+            if not await self.is_premium(user):
+                return [Out(tg, t(lang, "premium_only"))]
+            self._waiting_faq[tg] = value
+            return [Out(tg, t(lang, "faq_ask"))]
         if prefix in ("when", "tone"):
             if not await self.is_premium(user):
                 return [Out(tg, t(lang, "premium_only"))]
@@ -170,12 +207,12 @@ class Assistant(PremiumFeatures):
     # ------------------------------------------------------------ payments (Telegram Stars)
     async def grant_premium(self, user: UserRecord, charge_id: str) -> list[Out]:
         if charge_id not in self.store.payments:  # Telegram may deliver an update twice
-            plans = self.services.usage._plans
             now = datetime.now(timezone.utc)
-            current = await plans.get_active_subscription(user.id)
+            current = await self.services.usage.subscription(user.id)
             start = max(now, current.expires_at) if current and current.expires_at else now
-            plans.set(user.id, "pro", start + timedelta(days=PREMIUM_DAYS))
+            await self.services.usage.set_plan(user.id, "pro", start + timedelta(days=PREMIUM_DAYS))
             self.store.payments.add(charge_id)
+            self._log_payment(user.telegram_id, self.settings.premium_stars, PREMIUM_DAYS, "stars")
         return [Out(user.telegram_id, t(user.language_code, "premium_on", days=PREMIUM_DAYS), menu=user.language_code)]
 
     # ------------------------------------------------------------ business account
@@ -290,6 +327,135 @@ class Assistant(PremiumFeatures):
         self._drafts[draft_id] = Draft(owner.telegram_id, connection_id, chat_id, reply)
         return [Out(owner.telegram_id, t(lang, "draft", who=who, message=text, reply=reply),
                     buttons=[[(t(lang, "send"), f"ok:{draft_id}"), (t(lang, "drop"), f"no:{draft_id}")]])]
+
+    # ------------------------------------------------------------ setup wizard, FAQ, feedback
+    async def _setup_answer(self, user: UserRecord, owner: Owner, text: str) -> list[Out]:
+        lang, tg = user.language_code, user.telegram_id
+        if not text:
+            return [Out(tg, t(lang, "setup_empty"))]
+        skip = text.strip().lower() in ("-", "yo'q", "yoq", "нет", "no")
+        owner.setup_answers.append("" if skip else text[:500])
+        owner.setup_step += 1
+        if owner.setup_step < SETUP_STEPS:
+            return [Out(tg, t(lang, f"setup_q{owner.setup_step}"))]
+        lines = [t(lang, f"setup_l{i}") + ": " + answer for i, answer in enumerate(owner.setup_answers) if answer]
+        owner.setup_step, owner.setup_answers = -1, []
+        if lines:  # all skipped: keep whatever the owner had before
+            limit = INFO_MAX[await self.services.usage.plan_for(user.id)]
+            owner.info = "\n".join(lines)[:limit]
+        return [Out(tg, t(lang, "setup_done"), menu=lang)]
+
+    async def _faq_save(self, user: UserRecord, owner: Owner, topic: str, text: str) -> list[Out]:
+        lang, tg = user.language_code, user.telegram_id
+        if not text.strip():
+            self._waiting_faq[tg] = topic
+            return [Out(tg, t(lang, "faq_ask"))]
+        answer = text.strip()[:ANSWER_MAX]
+        words = FAQ_TOPICS[topic]
+        new_words = [w for w in words if w not in owner.quick]
+        if len(owner.quick) + len(new_words) > QUICK_MAX:
+            return [Out(tg, t(lang, "faq_full", limit=QUICK_MAX), menu=lang)]
+        for word in words:
+            owner.quick[word] = answer
+        return [Out(tg, t(lang, "faq_saved"), menu=lang)]
+
+    def _feedback(self, user: UserRecord, text: str) -> list[Out]:
+        lang, tg = user.language_code, user.telegram_id
+        if not text.strip():
+            self._waiting_feedback.add(tg)
+            return [Out(tg, t(lang, "feedback_ask"))]
+        if len(text) > FEEDBACK_MAX_CHARS:
+            self._waiting_feedback.add(tg)
+            return [Out(tg, t(lang, "feedback_long"))]
+        self.store.feedback.append({"telegram_id": tg, "name": (user.first_name or "")[:60],
+                                    "text": text.strip(), "at": datetime.now(timezone.utc).isoformat()})
+        del self.store.feedback[:-FEEDBACK_KEEP]
+        return [Out(tg, t(lang, "feedback_thanks"), menu=lang)]
+
+    def _log_payment(self, telegram_id: int, stars: int, days: int, source: str, by: int = 0) -> None:
+        self.store.payment_log.append({"telegram_id": telegram_id, "stars": stars, "days": days,
+                                       "source": source, "by": by, "at": datetime.now(timezone.utc).isoformat()})
+        del self.store.payment_log[:-PAYMENT_LOG_KEEP]
+
+    # ------------------------------------------------------------ admin commands (ADMIN_TELEGRAM_IDS only)
+    async def _target_user(self, arg: str) -> tuple[int, UserRecord | None] | None:
+        try:
+            target = int(arg.split()[0])
+        except (IndexError, ValueError):
+            return None
+        return target, await self.services.users.get_by_telegram_id(target)
+
+    async def _admin(self, user: UserRecord, action: str, arg: str) -> list[Out]:
+        tg = user.telegram_id
+        say = lambda text: [Out(tg, text[:4000])]
+        usage_help = ("Admin buyruqlari:\n/stats — umumiy holat\n/users — oxirgi 20 foydalanuvchi\n"
+                      "/grant <id> [kun] — Premium berish (standart 30)\n/revoke <id> — Premium olib tashlash\n"
+                      "/ban <id> · /unban <id> — bloklash\n/feedbacks — oxirgi fikrlar\n/payments — oxirgi to'lovlar")
+        users, usage = self.services.users, self.services.usage
+
+        if action == "admin":
+            return say(usage_help)
+
+        if action == "stats":
+            owners = list(self.store.owners.values())
+            connected = sum(1 for o in owners if o.connection_id and o.can_reply)
+            paid = banned = 0
+            for owner in owners:
+                record = await users.get_by_telegram_id(owner.telegram_id)
+                if record is None:
+                    continue
+                banned += record.is_banned
+                paid += await usage.plan_for(record.id) != "free"
+            paid_rows = [p for p in self.store.payment_log if p.get("stars", 0) > 0]
+            return say(f"📊 Foydalanuvchilar: {len(owners)}\nBiznes ulangan: {connected}\nPremium: {paid}\n"
+                       f"Bloklangan: {banned}\nTo'lovlar: {len(paid_rows)} ta, jami {sum(p['stars'] for p in paid_rows)} Stars")
+
+        if action == "users":
+            rows = []
+            for owner in list(self.store.owners.values())[-20:]:
+                record = await users.get_by_telegram_id(owner.telegram_id)
+                name = (record.first_name if record else None) or "?"
+                plan = await usage.plan_for(record.id) if record else "free"
+                flags = []
+                if record and record.is_banned:
+                    flags.append("BLOK")
+                if owner.connection_id and owner.can_reply:
+                    flags.append("ulangan")
+                rows.append(f"{owner.telegram_id} {name} | {plan} | {', '.join(flags) or '-'}")
+            return say("\n".join(rows) or "Hali foydalanuvchi yo'q")
+
+        if action in ("grant", "revoke", "ban", "unban"):
+            found = await self._target_user(arg)
+            if found is None:
+                return say(f"Foydalanish: /{action} <telegram_id>" + (" [kun]" if action == "grant" else ""))
+            target, record = found
+            if record is None:
+                return say(f"Foydalanuvchi topilmadi: {target}")
+            if action == "grant":
+                parts = arg.split()
+                days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else PREMIUM_DAYS
+                if not 1 <= days <= 365:
+                    return say("Kun 1 dan 365 gacha bo'lishi kerak")
+                await usage.set_plan(record.id, "pro", datetime.now(timezone.utc) + timedelta(days=days))
+                self._log_payment(target, 0, days, f"admin:{tg}", by=tg)
+                return say(f"✅ {target} ga {days} kunlik Premium berildi")
+            if action == "revoke":
+                await usage.set_plan(record.id, "free", None)
+                return say(f"✅ {target} dan Premium olib tashlandi")
+            if target in self.settings.admin_telegram_ids:
+                return say("Adminni bloklab bo'lmaydi")
+            ok = await users.set_banned(target, action == "ban")
+            return say(("🚫 bloklandi" if action == "ban" else "✅ blokdan chiqarildi") if ok else "Topilmadi")
+
+        if action == "feedbacks":
+            rows = [f"{f['at'][:16]} {f['name']} ({f['telegram_id']}):\n{f['text']}" for f in self.store.feedback[-10:]]
+            return say("\n\n".join(reversed(rows)) or "Fikrlar yo'q")
+
+        if action == "payments":
+            rows = [f"{p['at'][:16]} {p['telegram_id']} · {p['stars']} Stars · {p['days']} kun · {p['source']}"
+                    for p in self.store.payment_log[-10:]]
+            return say("\n".join(reversed(rows)) or "To'lovlar yo'q")
+        return say(usage_help)
 
     def _notify_once(self, tg: int, lang: str, key: str) -> list[Out]:
         mark = (tg, f"{key}:{datetime.now(timezone.utc):%Y-%m-%d}")

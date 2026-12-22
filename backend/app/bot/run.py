@@ -19,7 +19,8 @@ from app.bot.handlers import router, send
 from app.config import Settings, load_dotenv
 from app.container import build_services
 
-COMMANDS = [("start", "Start"), ("info", "My information"), ("mode", "Reply mode"), ("status", "Status"),
+COMMANDS = [("start", "Start"), ("setup", "Setup wizard"), ("guide", "Guide"), ("faq", "Ready answers"),
+            ("feedback", "Send feedback"), ("info", "My information"), ("mode", "Reply mode"), ("status", "Status"),
             ("premium", "Premium"), ("report", "Daily report"), ("language", "Language"), ("paysupport", "Payment support"), ("help", "Help")]
 
 

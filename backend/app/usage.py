@@ -143,6 +143,12 @@ class UsageService:
     async def refund(self, user_id: str, feature: str) -> None:
         await self._store.refund(user_id, feature, self._clock())
 
+    async def subscription(self, user_id: str) -> Subscription | None:
+        return await self._plans.get_active_subscription(user_id)
+
+    async def set_plan(self, user_id: str, plan: str, expires_at: datetime | None) -> None:
+        self._plans.set(user_id, plan, expires_at)
+
     async def snapshot(self, user_id: str) -> dict:
         plan = await self.plan_for(user_id)
         now = self._clock()
