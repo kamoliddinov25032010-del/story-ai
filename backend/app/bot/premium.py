@@ -164,12 +164,25 @@ class PremiumFeatures:
             return [Out(tg, t(lang, "no_right"))]
         return [self.profile_change(owner, lang, "photo", file_id)]
 
+    def _prune(self, now: datetime) -> None:
+        """Keep the per-customer dictionaries from growing forever on a long-running bot."""
+        from app.bot.assistant import IDLE_PRUNE_SECONDS
+
+        cutoff = self._clock() - IDLE_PRUNE_SECONDS
+        for key, seen in list(self._seen.items()):
+            if seen < cutoff and self._paused.get(key, 0) <= self._clock():
+                for table in (self._seen, self._history, self._latest, self._paused, self._customer_hits):
+                    table.pop(key, None)
+        today = f"{now:%Y-%m-%d}"
+        self._notified = {mark for mark in self._notified if mark[1].endswith(today)}
+
     async def tick(self) -> list:
         """Run about once a minute: scheduled bio changes and the evening report."""
         from app.bot.assistant import Out
 
         outs = []
         now = self.local_now()
+        self._prune(now)
         for owner in list(self.store.owners.values()):
             user = await self.services.users.get_by_telegram_id(owner.telegram_id)
             if user is None or user.is_banned or not await self.is_premium(user):

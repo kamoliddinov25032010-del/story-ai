@@ -108,8 +108,10 @@ class Settings:
             raise ConfigError("TELEGRAM_BOT_TOKEN is required (put it in the .env file)")
         if bool(self.supabase_url) != bool(self.supabase_service_role_key):
             raise ConfigError("set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or neither")
-        if self.is_production and not self.supabase_url:
-            raise ConfigError("Supabase is required when APP_ENV=production")
+        if self.supabase_url:
+            raise ConfigError("the assistant bot does not support Supabase yet: remove SUPABASE_* variables")
+        if self.is_production and not self.data_file:
+            raise ConfigError("DATA_FILE is required when APP_ENV=production (put it on a persistent volume)")
 
     def validate(self) -> None:
         problems: list[str] = []

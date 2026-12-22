@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,10 +20,16 @@ from app.usage import Subscription
 log = logging.getLogger("storyai.store")
 
 
+WRITE_INTERVAL_SECONDS = 5.0  # a busy bot must not rewrite the whole file on every message
+
+
 class LocalStore:
-    def __init__(self, path: str, users, plans, ledger, content):
+    def __init__(self, path: str, users, plans, ledger, content, clock=time.monotonic):
         self._path = Path(path)
         self._users, self._plans, self._ledger, self._content = users, plans, ledger, content
+        self._clock = clock
+        self._last_write = float("-inf")
+        self._dirty = False
 
     def load(self) -> None:
         if not self._path.exists():
@@ -39,6 +46,17 @@ class LocalStore:
         self._content._items.extend(TextItem(**row) for row in data.get("texts", []))
 
     def save(self) -> None:
+        """Throttled: marks the data dirty and writes if the last write is old enough."""
+        self._dirty = True
+        if self._clock() - self._last_write >= WRITE_INTERVAL_SECONDS:
+            self.flush()
+
+    def flush(self) -> None:
+        """Write now if anything changed. Called on shutdown and periodically."""
+        if not self._dirty:
+            return
+        self._dirty = False
+        self._last_write = self._clock()
         cutoff = datetime.now(timezone.utc) - timedelta(days=32)
         data = {
             "users": [asdict(u) for u in self._users._by_tg.values()],
@@ -54,4 +72,5 @@ class LocalStore:
             tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, self._path)
         except OSError:
+            self._dirty = True
             log.exception("could not save %s", self._path)

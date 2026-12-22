@@ -26,6 +26,8 @@ class TextProvider(Protocol):
 
     async def complete(self, system: str, user: str) -> Completion: ...
 
+    async def aclose(self) -> None: ...
+
 
 class OpenAICompatTextProvider:
     """Works with any API that implements POST {base_url}/chat/completions
@@ -45,6 +47,11 @@ class OpenAICompatTextProvider:
 
             self._client = httpx.AsyncClient(timeout=self._timeout)
         return self._client
+
+    async def aclose(self) -> None:
+        if self._client is not None:
+            await self._client.aclose()
+            self._client = None
 
     async def complete(self, system: str, user: str) -> Completion:
         body = {

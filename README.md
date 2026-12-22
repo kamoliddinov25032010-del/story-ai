@@ -15,8 +15,9 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 
 ## Cheklovlar
 - Haqiqiy Telegram Business ulanishi va Stars to'lovi bilan hali sinalmagan.
-- Guruh va kanallar hali qo'llab-quvvatlanmaydi. Supabase bu bot bilan ishlamaydi.
+- Guruh va kanallar hali qo'llab-quvvatlanmaydi. Supabase bu bot bilan ishlamaydi (`SUPABASE_*` o'zgaruvchilari bo'lsa bot ishga tushmaydi). `APP_ENV=production` bo'lsa `DATA_FILE` majburiy.
 - Premium avtomatik uzaymaydi. Pulni qaytarish (refund) buyrug'i yo'q.
-- Mijoz xabarlari tanlangan AI xizmatiga yuboriladi.
+- Mijoz xabarlari tanlangan AI xizmatiga yuboriladi. Avtomatik rejimda javob havola yoki ro'yxatda bo'lmagan ma'lumot bo'lsa egasiga uzatiladi.
+- Bir mijoz soatiga 10 ta AI javobdan ko'pini olmaydi (egasining kvotasini himoya qilish uchun).
 
-Testlar: `cd backend && pytest`. `app/` dagi API, rasm va video modullari eski mini app rejasidan qolgan; bot ularni ishlatmaydi.
+Testlar: `cd backend && pip install -r requirements-dev.txt && pytest`. `app/` dagi API, rasm va video modullari eski mini app rejasidan qolgan; bot ularni ishlatmaydi.

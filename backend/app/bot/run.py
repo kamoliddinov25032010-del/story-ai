@@ -29,6 +29,7 @@ async def scheduler(bot: Bot, assistant: Assistant) -> None:
         try:
             outs = await assistant.tick()
             assistant.save()
+            assistant.services.flush()
             for out in outs:  # one blocked chat must not stop the others
                 try:
                     await send(bot, [out])
@@ -50,8 +51,6 @@ async def main() -> None:
     services = build_services(settings, persist=True)
     if not services.ai.text_configured:
         log.warning("replies disabled: set TEXT_PROVIDER_* variables")
-    if settings.supabase_url:
-        raise SystemExit("The assistant bot does not support Supabase yet: remove SUPABASE_* variables")
     store = AssistantStore(str(Path(settings.data_file).with_name("assistant.json")) if settings.data_file else "")
 
     bot = Bot(settings.telegram_bot_token)
@@ -66,8 +65,9 @@ async def main() -> None:
         await dp.start_polling(bot)
     finally:
         task.cancel()
-        services.save()
+        services.flush()
         store.save()
+        await services.ai.aclose()
         await bot.session.close()
 
 

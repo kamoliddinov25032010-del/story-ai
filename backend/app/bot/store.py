@@ -8,6 +8,14 @@ from pathlib import Path
 
 
 @dataclass
+class Draft:
+    owner_id: int
+    connection_id: str
+    chat_id: int
+    text: str
+
+
+@dataclass
 class Owner:
     telegram_id: int
     info: str = ""  # the knowledge base the replies are built from
@@ -34,10 +42,12 @@ class AssistantStore:
         self._path = Path(path) if path else None
         self.owners: dict[int, Owner] = {}
         self.payments: set[str] = set()
+        self.drafts: dict[str, Draft] = {}  # pending replies waiting for the owner's "send"
         if self._path and self._path.exists():
             data = json.loads(self._path.read_text(encoding="utf-8"))
             self.owners = {row["telegram_id"]: Owner(**row) for row in data["owners"]}
             self.payments = set(data["payments"])
+            self.drafts = {key: Draft(**row) for key, row in data.get("drafts", {}).items()}
 
     def owner(self, telegram_id: int) -> Owner:
         return self.owners.setdefault(telegram_id, Owner(telegram_id))
@@ -51,5 +61,7 @@ class AssistantStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
         tmp.write_text(json.dumps({"owners": [asdict(o) for o in self.owners.values()],
-                                   "payments": sorted(self.payments)}, ensure_ascii=False), encoding="utf-8")
+                                   "payments": sorted(self.payments),
+                                   "drafts": {k: asdict(d) for k, d in self.drafts.items()}},
+                                  ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, self._path)

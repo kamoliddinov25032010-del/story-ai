@@ -56,6 +56,12 @@ class AIService:
     def text_configured(self) -> bool:
         return bool(self._text)
 
+    async def aclose(self) -> None:
+        for provider in self._text:
+            close = getattr(provider, "aclose", None)
+            if close is not None:
+                await close()
+
     async def generate_reply(self, info: str, history: list[tuple[str, str]], message: str,
                              tone: str = "normal") -> Generation[ReplyOutput]:
         system, user = reply_prompt(info, history, message, tone)

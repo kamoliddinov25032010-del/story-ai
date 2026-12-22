@@ -35,6 +35,7 @@ class Services:
     videos: VideoService
     admin: AdminService
     save: Callable[[], None] = lambda: None
+    flush: Callable[[], None] = lambda: None
 
 
 def build_services(
@@ -49,7 +50,7 @@ def build_services(
     persist: bool = False,
 ) -> Services:
     has_db = bool(settings.supabase_url and settings.supabase_service_role_key)
-    if settings.is_production and not has_db:
+    if settings.is_production and not has_db and not persist:
         raise RuntimeError("Supabase is not configured")
     sb = (settings.supabase_url, settings.supabase_service_role_key)
 
@@ -78,4 +79,5 @@ def build_services(
         store = LocalStore(settings.data_file, users, plans, ledger, content)
         store.load()
         services.save = store.save
+        services.flush = store.flush
     return services

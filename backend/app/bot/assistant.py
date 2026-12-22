@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 import uuid
 from collections import defaultdict, deque
@@ -11,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from app.bot.premium import COMMANDS as PREMIUM_COMMANDS, TONES, PremiumFeatures, in_work_hours, quick_answer
-from app.bot.store import AssistantStore, Owner
+from app.bot.store import AssistantStore, Draft, Owner
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
 from app.config import Settings
 from app.container import Services
@@ -25,6 +26,11 @@ MESSAGE_MAX = 1000
 OWNER_PAUSE_SECONDS = 600  # the owner is talking themselves: stay out of the way
 PREMIUM_DAYS = 30
 MAX_DRAFTS = 500
+CUSTOMER_HOURLY_LIMIT = 10  # AI replies per customer chat per hour: stops one spammer draining the owner's quota
+CUSTOMER_WINDOW_SECONDS = 3600
+REPLY_MAX_CHARS = 1000
+IDLE_PRUNE_SECONDS = 24 * 3600
+LINK = re.compile(r"(https?://|www\.|t\.me/|@\w{5,})", re.IGNORECASE)
 
 
 @dataclass
@@ -40,14 +46,6 @@ class Out:
     fail: str = ""  # sent instead of `text` if the profile edit fails
 
 
-@dataclass
-class Draft:
-    owner_id: int
-    connection_id: str
-    chat_id: int
-    text: str
-
-
 class Assistant(PremiumFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
@@ -56,11 +54,16 @@ class Assistant(PremiumFeatures):
         self._waiting_photo: set[int] = set()
         self.services, self.settings, self.store, self._clock = services, settings, store, clock
         self._waiting_info: set[int] = set()
-        self._drafts: dict[str, Draft] = {}
         self._history: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=6))
         self._latest: dict[tuple[int, int], int] = {}
         self._paused: dict[tuple[int, int], float] = {}
         self._notified: set[tuple[int, str]] = set()
+        self._seen: dict[tuple[int, int], float] = {}  # last activity per customer chat, for pruning
+        self._customer_hits: dict[tuple[int, int], deque] = defaultdict(deque)
+
+    @property
+    def _drafts(self) -> dict[str, Draft]:
+        return self.store.drafts
 
     def save(self) -> None:
         self.services.save()
@@ -206,6 +209,7 @@ class Assistant(PremiumFeatures):
             return []
         if self._paused.get(key, 0) > self._clock():
             return []
+        self._seen[key] = self._clock()
 
         history = list(self._history[key])
         self._history[key].append(("customer", text))
@@ -229,6 +233,8 @@ class Assistant(PremiumFeatures):
             return self._answer(owner, lang, connection_id, chat_id, who, text, ready)
         if not owner.info:
             return []
+        if not self._customer_allowed(key):
+            return []
         try:
             await self.services.usage.consume(user.id, "reply")
         except QuotaExceeded:
@@ -243,10 +249,34 @@ class Assistant(PremiumFeatures):
         if self._latest[key] != number:
             return []
 
+        reply = (result.reply or "").strip()
+        if result.can_answer and reply and not self._reply_is_safe(reply, owner.info):
+            log.warning("unsafe reply blocked owner=%s", owner.telegram_id)
+            result = result.model_copy(update={"can_answer": False})
         if not result.can_answer or not result.reply:
             self.count_unanswered(owner, who, text)
             return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text))]
         return self._answer(owner, lang, connection_id, chat_id, who, text, result.reply)
+
+    def _customer_allowed(self, key: tuple[int, int]) -> bool:
+        now = self._clock()
+        hits = self._customer_hits[key]
+        while hits and now - hits[0] > CUSTOMER_WINDOW_SECONDS:
+            hits.popleft()
+        if len(hits) >= CUSTOMER_HOURLY_LIMIT:
+            return False
+        hits.append(now)
+        return True
+
+    @staticmethod
+    def _reply_is_safe(reply: str, info: str) -> bool:
+        """Cheap checks on the model's output before it reaches a customer in auto mode."""
+        if len(reply) > REPLY_MAX_CHARS:
+            return False
+        for link in LINK.findall(reply):  # links and handles are allowed only if the owner wrote them
+            if link.lower() not in info.lower():
+                return False
+        return True
 
     def _answer(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str, text: str,
                 reply: str) -> list[Out]:

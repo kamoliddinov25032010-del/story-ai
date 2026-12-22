@@ -5,7 +5,8 @@ Rules enforced here, always on the server:
     otherwise the user is treated as Free.
   * Quota is consumed BEFORE an expensive generation and refunded if the
     generation fails, so users are never charged for failures.
-  * The usage ledger is append-only: consumption is -1, refund is +1.
+  * Consumption is recorded as -1. A refund removes that exact consumption
+    record, so it stays correct even when it happens after the period changed.
 
 Limits below mirror the seed rows in 0001_init.sql. They are starting values,
 not market-tested numbers. Keep both in sync until limits are loaded from the DB.
@@ -65,7 +66,8 @@ class UsageStore(Protocol):
     async def consume(self, user_id: str, feature: str, limit: int, since: datetime, now: datetime) -> bool:
         """Atomically record one use if used < limit. Return False when the limit is reached."""
 
-    async def refund(self, user_id: str, feature: str, now: datetime) -> None: ...
+    async def refund(self, user_id: str, feature: str, now: datetime) -> None:
+        """Undo one consumption made earlier (the most recent one)."""
 
     async def used(self, user_id: str, feature: str, since: datetime) -> int: ...
 
@@ -96,10 +98,14 @@ class InMemoryUsageStore:
 
     async def refund(self, user_id, feature, now) -> None:
         async with self._lock:
-            self._ledger[(user_id, feature)].append((now, +1))
+            rows = self._ledger[(user_id, feature)]
+            for i in range(len(rows) - 1, -1, -1):  # undo the most recent consumption
+                if rows[i][1] == -1:
+                    del rows[i]
+                    return
 
     def _used(self, user_id, feature, since) -> int:
-        return max(0, -sum(d for ts, d in self._ledger[(user_id, feature)] if ts >= since))
+        return sum(-1 for ts, d in self._ledger[(user_id, feature)] if d == -1 and ts >= since)
 
     async def used(self, user_id, feature, since) -> int:
         return self._used(user_id, feature, since)
