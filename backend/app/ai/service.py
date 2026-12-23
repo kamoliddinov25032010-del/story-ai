@@ -24,6 +24,13 @@ from app.errors import ServiceUnavailable
 log = logging.getLogger("storyai.ai")
 T = TypeVar("T", bound=BaseModel)
 
+CHAT_SYSTEM = (
+    "You are a friendly, concise AI assistant inside a Telegram bot. Answer in the language the user writes in "
+    "(Uzbek, Russian or English). Keep answers short and practical. Do not claim to be a human. "
+    "If asked for medical, legal or financial decisions, give general information and suggest a professional."
+)
+CHAT_MAX_CHARS = 1000
+
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
@@ -80,6 +87,23 @@ class AIService:
             TextOutput(variants=result.data.variants[: req.variants], hashtags=result.data.hashtags),
             result.provider, result.input_tokens, result.output_tokens,
         )
+
+    async def generate_chat(self, history: list[tuple[str, str]], message: str) -> str:
+        """Free-text answer for the bot's /chat mode. `history` is (role, text) pairs, role 'user' or 'bot'."""
+        if not self._text:
+            raise ServiceUnavailable("Text generation is not configured.")
+        lines = [f"{'User' if role == 'user' else 'Assistant'}: {text}" for role, text in history]
+        transcript = "\n".join([*lines, f"User: {message}", "Assistant:"])
+        for provider in self._text:
+            try:
+                completion = await asyncio.wait_for(provider.complete(CHAT_SYSTEM, transcript), self._timeout)
+            except (ProviderError, asyncio.TimeoutError) as exc:
+                log.warning("chat provider %s failed: %s", provider.name, exc or "timeout")
+                continue
+            reply = completion.text.strip()
+            if reply:
+                return reply[:CHAT_MAX_CHARS]
+        raise ServiceUnavailable("Could not answer right now. Please try again.")
 
     async def _structured(self, system: str, user: str, model: type[T]) -> Generation[T]:
         if not self._text:

@@ -30,22 +30,27 @@ class Limit:
 
 DEFAULT_LIMITS: dict[str, dict[str, Limit]] = {
     "free": {
+        "chat": Limit("day", 5),
         "ideas": Limit("day", 5), "text": Limit("day", 10), "image": Limit("day", 3),
         "video_search": Limit("day", 10), "reply": Limit("day", 30), "reel": Limit("day", 0),
     },
     "pro": {
+        "chat": Limit("day", 50),
         "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
         "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
     },
     "start": {
+        "chat": Limit("day", 20),
         "ideas": Limit("day", 15), "text": Limit("day", 30), "image": Limit("day", 8),
         "video_search": Limit("day", 25), "reply": Limit("day", 150), "reel": Limit("day", 3),
     },
     "plus": {
+        "chat": Limit("day", 50),
         "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
         "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
     },
     "business": {
+        "chat": Limit("day", 150),
         "ideas": Limit("day", 100), "text": Limit("day", 300), "image": Limit("day", 80),
         "video_search": Limit("day", 200), "reply": Limit("day", 2000), "reel": Limit("day", 40),
     },

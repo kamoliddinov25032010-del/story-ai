@@ -8,6 +8,7 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Tariflar: Start (75 ⭐), Pro (`PREMIUM_STARS`, standart 150 ⭐), Business (400 ⭐); narxlarni admin paneldan o'zgartirish mumkin.
 - Barcha funksiyalar tugmalarda. Admin panel tugmasi faqat `ADMIN_TELEGRAM_IDS` dagi foydalanuvchilarga ko'rinadi.
 - Guruhlar (Premium): botni guruhga qo'shing; "har bir xabar" rejimi uchun uni admin qiling. Kanal izohlari uchun muhokama guruhiga qo'shing.
+- Bepul ko'proq funksiyalar: `/chat` (AI suhbat, bepul kuniga 5 ta, Premium ko'proq), `/quiz` (kunlik savol, ball) va `/score`, `/kurs` (Markaziy bank kursi, USD/EUR/RUB).
 - Bepul: kuniga 30 javob, 1500 belgi. Premium (Telegram Stars, 30 kun): 500 javob, 8000 belgi.
 
 ## O'rnatish

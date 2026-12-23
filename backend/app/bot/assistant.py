@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from app.bot.fun import FunFeatures
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
 from app.bot.groups import GroupFeatures
 from app.bot.moderation import ModerationFeatures
@@ -62,7 +63,8 @@ class Out:
     actor: int = 0  # the group owner the action is done for
 
 
-class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
+class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures,
+                FunFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
@@ -83,6 +85,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._customer_hits: dict[tuple[int, int], deque] = defaultdict(deque)
         self._waiting_feedback: set[int] = set()
         self._waiting_faq: dict[int, str] = {}
+        self.init_fun()
 
     @property
     def _drafts(self) -> dict[str, Draft]:
@@ -126,6 +129,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 return self._feedback(user, text)
             if tg in self._waiting_faq:
                 return await self._faq_save(user, owner, self._waiting_faq.pop(tg), text)
+            if tg in self._chatting:
+                return await self.chat_message(user, text)
             if tg not in self._waiting_info:
                 return [Out(tg, t(lang, "use_menu"), menu=lang)]
             limit = INFO_MAX[await self.services.usage.plan_for(user.id)]
@@ -139,6 +144,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._waiting_photo.discard(tg)
         self._waiting_feedback.discard(tg)
         self._waiting_faq.pop(tg, None)
+        if action not in ("chat", "reset"):  # /reset keeps the chat open, any other command leaves it
+            self._chatting.discard(tg)
         owner.setup_step = -1  # choosing another command leaves the setup wizard
         self._pending.pop(tg, None)
         if action in SECTIONS or action in ("back", "start"):
@@ -161,6 +168,18 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return self.pause_panel(tg, lang)
         if action == "week":
             return [Out(tg, self.week_text(tg, lang))]
+        if action == "chat":
+            return self.chat_start(tg, lang)
+        if action == "exit":
+            return [Out(tg, t(lang, "chat_off"), menu=lang)]
+        if action == "reset":
+            return self.chat_reset(tg, lang)
+        if action == "quiz":
+            return self.quiz_text(tg, lang)
+        if action == "score":
+            return self.score_text(tg, lang)
+        if action == "kurs":
+            return await self.rates_text(tg, lang)
         if action in ADMIN_COMMANDS:
             if tg not in self.settings.admin_telegram_ids:
                 return [Out(tg, t(lang, "help"), menu=lang)]  # admin commands stay hidden from others
@@ -240,6 +259,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             self._history[(tg, draft.chat_id)].append(("owner", draft.text))
             self.count_answer(owner)
             return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"))]
+        if prefix == "qz":
+            return self._flag_admin(self.quiz_answer(user, value))
         if prefix == "faq" and value in FAQ_TOPICS:
             if not await self.is_premium(user):
                 return [Out(tg, t(lang, "premium_only"))]

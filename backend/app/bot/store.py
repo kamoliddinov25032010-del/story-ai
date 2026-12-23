@@ -73,6 +73,8 @@ class Owner:
     photo_applied: str = ""
     setup_step: int = -1  # -1 = not in the setup wizard; otherwise the question index
     setup_answers: list[str] = field(default_factory=list)
+    quiz_score: int = 0  # daily quiz points
+    quiz_day: str = ""  # last day a point was taken (ISO date)
 
 
 class AssistantStore:

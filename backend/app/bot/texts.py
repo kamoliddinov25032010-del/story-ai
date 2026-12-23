@@ -4,7 +4,7 @@ from __future__ import annotations
 TEXTS: dict[str, dict[str, str]] = {
     'uz': {
         'welcome': "Salom, {name}! 👋\nMen shaxsiy chatlaringizga siz yozgan ma'lumot asosida javob beraman.\n\n1) 📚 Bot bilimi bo'limida o'zingiz yoki o'quv markazingiz haqida yozing.\n2) Telegram → Sozlamalar → Telegram Business → Chatbotlar (yoki Profilni tahrirlash → Chatni avtomatlashtirish) bo'limiga bot username'ini kiriting va javob yozishga ruxsat bering.\n3) Rejimni tanlang.\n\nDiqqat: mijoz xabarlari javob tayyorlash uchun AI xizmatiga yuboriladi.",
-        'help': "/info · /mode · /status · /premium · /language · /paysupport\nBot faqat siz yozgan ma'lumotga tayanadi. Bilmasa, sizga xabar beradi.",
+        'help': "/chat · /quiz · /kurs · /info · /mode · /status · /premium · /language · /paysupport\nBot faqat siz yozgan ma'lumotga tayanadi. Bilmasa, sizga xabar beradi.",
         'use_menu': 'Menyudan tanlang 👇',
         'ask_info': "Kurslar, narxlar, jadval, manzil, telefon va ko'p so'raladigan savollarga javoblarni bitta xabarda yozib yuboring.",
         'info_current': "\n\nHozirgi ma'lumot:\n{info}",
@@ -70,7 +70,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     'ru': {
         'welcome': 'Привет, {name}! 👋\nЯ отвечаю в ваших личных чатах на основе информации, которую вы напишете.\n\n1) В разделе 📚 Что знает бот напишите о себе или об учебном центре.\n2) Telegram → Настройки → Telegram для бизнеса → Чат-боты (или Изменить профиль → Автоматизация чатов): укажите username бота и разрешите отвечать.\n3) Выберите режим.\n\nВнимание: сообщения клиентов отправляются в AI-сервис для подготовки ответа.',
-        'help': '/info · /mode · /status · /premium · /language · /paysupport\nБот опирается только на вашу информацию. Если не знает, сообщит вам.',
+        'help': '/chat · /quiz · /kurs · /info · /mode · /status · /premium · /language · /paysupport\nБот опирается только на вашу информацию. Если не знает, сообщит вам.',
         'use_menu': 'Выберите в меню 👇',
         'ask_info': 'Одним сообщением напишите курсы, цены, расписание, адрес, телефон и ответы на частые вопросы.',
         'info_current': '\n\nТекущая информация:\n{info}',
@@ -136,7 +136,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     'en': {
         'welcome': "Hi, {name}! 👋\nI answer your private chats using the information you give me.\n\n1) In 📚 Bot knowledge, describe yourself or your learning centre.\n2) Telegram → Settings → Telegram Business → Chatbots (or Edit profile → Chat automation): enter the bot's username and allow it to reply.\n3) Choose a mode.\n\nNote: customers' messages are sent to an AI service to prepare replies.",
-        'help': '/info · /mode · /status · /premium · /language · /paysupport\nThe bot relies only on your information and tells you when it cannot answer.',
+        'help': '/chat · /quiz · /kurs · /info · /mode · /status · /premium · /language · /paysupport\nThe bot relies only on your information and tells you when it cannot answer.',
         'use_menu': 'Pick from the menu 👇',
         'ask_info': 'Send one message with courses, prices, timetable, address, phone and answers to common questions.',
         'info_current': '\n\nCurrent information:\n{info}',
@@ -242,3 +242,9 @@ def menu_action(text: str) -> str | None:
             if text == label:
                 return action
     return None
+
+
+from app.bot.fun_texts import FUN_TEXTS  # noqa: E402  (imported last: fun.py imports t from here)
+
+for _lang, _table in FUN_TEXTS.items():
+    TEXTS[_lang].update(_table)
