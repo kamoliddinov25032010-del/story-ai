@@ -159,6 +159,12 @@ class PremiumFeatures:
         from app.bot.assistant import Out
 
         lang, tg = user.language_code, user.telegram_id
+        kind = self._pending.get(tg, ("", ""))[0]
+        if not user.is_banned and kind in ("photo_work", "photo_off"):
+            self._pending.pop(tg)
+            if not await self.allowed(user, "photo"):
+                return self._buy(tg, lang, 2)
+            return self.scheduled_photo(user, kind, file_id)
         if user.is_banned or tg not in self._waiting_photo:
             return [Out(tg, t(lang, "use_menu"), menu=lang)]
         self._waiting_photo.discard(tg)
@@ -198,8 +204,10 @@ class PremiumFeatures:
                 if bio and bio != owner.bio_applied:
                     owner.bio_applied = bio  # one attempt per switch, so a failure is not repeated every minute
                     outs.append(self.profile_change(owner, lang, "bio", bio, quiet=True))
+            if await self.allowed(user, "profile"):
+                outs += self.scheduled_profile(owner, lang)
             today = self._today(owner)
             if now.hour >= REPORT_HOUR and owner.report_sent != today and (owner.answered or owner.unanswered):
                 owner.report_sent = today
                 outs.append(Out(owner.telegram_id, self.report_text(owner, lang)))
-        return outs
+        return outs + await self.daily_posts()

@@ -14,7 +14,6 @@ from app.errors import QuotaExceeded
 from app.repositories import UserRecord
 
 log = logging.getLogger("storyai.groups")
-GROUP_MODES = ("mention", "all", "off")
 
 
 class GroupFeatures:
@@ -32,6 +31,9 @@ class GroupFeatures:
         if current and current.owner_id != tg:
             return [Out(tg, t(lang, "group_taken"))]
         self.store.groups[chat_id] = Group(chat_id, tg, title[:80], current.mode if current else "mention")
+        if current:  # keep the moderation settings of a re-added group
+            current.title = title[:80]
+            self.store.groups[chat_id] = current
         return [Out(tg, t(lang, "group_added", title=title[:80]))] + self.groups_panel(tg, lang)
 
     def remove_group(self, chat_id: int) -> None:
@@ -47,16 +49,6 @@ class GroupFeatures:
         if self.bot_username:
             rows.append([(t(lang, "b_add_group"), f"https://t.me/{self.bot_username}?startgroup=true")])
         return [Out(tg, t(lang, "groups_panel"), buttons=rows)]
-
-    def group_button(self, tg: int, lang: str, value: str) -> list:
-        """A press cycles the group's mode: on mention -> every message -> off."""
-        from app.bot.assistant import Out
-
-        group = self.store.groups.get(int(value)) if value.lstrip("-").isdecimal() else None
-        if group is None or group.owner_id != tg:
-            return [Out(tg, t(lang, "expired"))]
-        group.mode = GROUP_MODES[(GROUP_MODES.index(group.mode) + 1) % len(GROUP_MODES)]
-        return self.groups_panel(tg, lang)
 
     async def on_group_message(self, chat_id: int, message_id: int, sender_id: int, sender_name: str,
                                text: str, addressed: bool) -> list:

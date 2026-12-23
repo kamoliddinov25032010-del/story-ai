@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timezone
 
+from app.bot.guide import GUIDE
 from app.bot.more import BROADCAST_MAX
 from app.bot.plans import NAMES, NEEDS, SOLD
 from app.bot.premium import BIO_MAX, KEY_MAX, QUICK_MAX
@@ -48,8 +49,7 @@ class ButtonUI:
             return self._buy(tg, lang, NEEDS.get(action, 1))
         b = lambda key, data: (t(lang, key), data)
         if action == "profile":
-            return [Out(tg, t(lang, "profile_panel"), buttons=[
-                [b("b_name", "p:name"), b("b_bio", "p:bio")], [b("b_photo", "p:photo"), b("b_biotime", "p:biotime")]])]
+            return self.profile_menu(tg, lang)
         if action in ("name", "bio"):
             if not owner.connection_id or action not in owner.rights:
                 return [Out(tg, t(lang, "no_right"))]
@@ -96,6 +96,12 @@ class ButtonUI:
             if tg not in self.settings.admin_telegram_ids:
                 return [Out(tg, t(lang, "expired"))]
             return self.growth_input(tg, lang, kind, data, text.strip())
+        if kind in ("username", "preset", "rotate", "name_work", "name_off", "group"):
+            if not await self.allowed(user, "groups" if kind == "group" else "profile"):
+                return self._buy(tg, lang, 3 if kind == "group" else 2)
+            if kind == "group":
+                return self.group_input(user, data, text)
+            return self.profile_input(user, kind, text)
         if kind == "promo":
             return await self.redeem(user, text)
         if kind == "append":
@@ -140,6 +146,8 @@ class ButtonUI:
             return await self._setup_answer(user, owner, "-") if owner.setup_step >= 0 else [Out(tg, t(lang, "expired"))]
         if prefix == "a":
             return await self.admin_button(user, value)
+        if prefix == "gd":
+            return self.guide_screen(tg, lang, value)
         if prefix == "tr":
             return await self.start_trial(user)
         if prefix == "pc":
@@ -160,9 +168,9 @@ class ButtonUI:
                 return [Out(tg, t(lang, "cleared"), menu=lang)]
             return [Out(tg, t(lang, "confirm_clear"), buttons=[
                 [(t(lang, "b_yes_delete"), "ci:yes"), (t(lang, "b_cancel"), "x:")]])]
-        if prefix not in ("p", "bt", "hours", "qa", "qd", "g"):
+        if prefix not in ("p", "bt", "hours", "qa", "qd", "g", "pf"):
             return None
-        need = {"g": "groups", "bt": "biotime"}.get(prefix, value if prefix == "p" else prefix)
+        need = {"g": "groups", "bt": "biotime", "pf": "profile"}.get(prefix, value if prefix == "p" else prefix)
         need = "bio" if need == "bioclear" else need
         if not await self.allowed(user, need):
             return self._buy(tg, lang, NEEDS.get(need, 1))
@@ -195,8 +203,20 @@ class ButtonUI:
             del owner.quick[key]
             return await self.panel(user, "quick")
         if prefix == "g":
-            return self.group_button(tg, lang, value)
+            return self.group_action(tg, lang, value)
+        if prefix == "pf":
+            return await self.profile_button(user, value)
         return [Out(tg, t(lang, "expired"))]
+
+    def guide_screen(self, tg: int, lang: str, chapter: str) -> list:
+        from app.bot.assistant import Out
+
+        chapters = [c for c in GUIDE if c != "start"]
+        if chapter not in GUIDE:
+            rows = [[(GUIDE[c][lang][0], f"gd:{c}")] for c in ["start"] + chapters]
+            return [Out(tg, t(lang, "guide"), buttons=rows)]
+        title, body = GUIDE[chapter][lang]
+        return [Out(tg, f"{title}\n\n{body}", buttons=[[(t(lang, "b_back"), "gd:")]])]
 
     # ------------------------------------------------------------ admin panel
     def admin_panel(self, tg: int, lang: str) -> list:

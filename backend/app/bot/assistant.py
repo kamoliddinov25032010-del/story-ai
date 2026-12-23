@@ -13,8 +13,10 @@ from typing import Callable
 
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
 from app.bot.groups import GroupFeatures
+from app.bot.moderation import ModerationFeatures
 from app.bot.more import MoreFeatures
 from app.bot.plans import RANK, SOLD, PlanFeatures
+from app.bot.profile import ProfileFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
                              quick_answer)
 from app.bot.store import AssistantStore, Draft, Owner
@@ -56,15 +58,18 @@ class Out:
     section: str = ""  # which layer of the keyboard to show, "" = categories
     broadcast: tuple = ()  # (chat ids, text); `text` then reports {sent}/{total}
     document: tuple = ()  # (file name, bytes), sent with `text` as the caption
+    mod: tuple = ()  # group action: ("delete", id) | ("mute", user, minutes) | ("pin", id) | ("edit", id) | ("post",)
+    actor: int = 0  # the group owner the action is done for
 
 
-class Assistant(PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
+class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.now = now
         self._broadcast: dict[int, str] = {}  # admin's text waiting for confirmation
         self._section: dict[int, str] = {}  # the keyboard layer each owner is in
+        self._flood: dict = {}
         self.bot_username = ""  # set at startup, for the add-to-group link
         self._pending: dict[int, tuple[str, str]] = {}  # value a button asked the owner to type
         self._waiting_photo: set[int] = set()
@@ -164,7 +169,7 @@ class Assistant(PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeat
             owner.setup_step, owner.setup_answers = 0, []
             return [Out(tg, t(lang, "setup_intro") + "\n\n" + t(lang, "setup_q0"), buttons=self._setup_buttons(lang))]
         if action == "guide":
-            return [Out(tg, t(lang, "guide"), menu=lang)]
+            return self.guide_screen(tg, lang, "")
         if action == "feedback":
             self._waiting_feedback.add(tg)
             return [Out(tg, t(lang, "feedback_ask"))]

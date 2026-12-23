@@ -75,8 +75,8 @@ def test_groups(tmp_path):
         other = await bot.services.users.upsert_from_telegram(
             __import__("app.security.telegram_auth").security.telegram_auth.TelegramUser(id=55, first_name="B"))
         assert (await bot.on_button(other, "g:-100"))[0].text == t("uz", "premium_only")
-        await bot.on_button(user, "g:-100")
-        await bot.on_button(user, "g:-100")
+        await bot.on_button(user, "g:-100:mode")
+        await bot.on_button(user, "g:-100:mode")
         assert bot.store.groups[-100].mode == "off"
         assert await bot.on_group_message(-100, 3, 5, "V", "narxi?", addressed=True) == []
 

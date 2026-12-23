@@ -197,20 +197,51 @@ ROWS.update({
     "ad_made": ("✅ Havola tayyor:\n{link}", "✅ Ссылка готова:\n{link}", "✅ Your link:\n{link}"),
 })
 
-_GUIDE_EDITS = {
-    0: {"(Premium, 21:00": "(Start, 21:00", "(Premium)": "(Start)", "ism, bio, rasm, bio'ning o'zi almashishi": "ism, bio, rasm, avto-bio (Pro)",
-        "guruhlar va kanal izohlari": "guruhlar va kanal izohlari (Business)", "Telegram Stars bilan": "Start, Pro, Business; bepul sinov va promokod"},
-    1: {"(Premium, приходит": "(Start, приходит", "(Premium)": "(Start)", "имя, bio, фото, авто-bio": "имя, bio, фото, авто-bio (Pro)",
-        "группы и комментарии канала": "группы и комментарии канала (Business)", "за Telegram Stars": "Start, Pro, Business; пробный период и промокод"},
-    2: {"(Premium, sent": "(Start, sent", "(Premium)": "(Start)", "name, bio, photo, auto bio": "name, bio, photo, auto bio (Pro)",
-        "groups and channel comments": "groups and channel comments (Business)", "with Telegram Stars": "Start, Pro, Business; free trial and promo codes"},
-}
-_guides = []
-for _i, _text in enumerate(ROWS["guide"]):
-    for _old, _new in _GUIDE_EDITS[_i].items():
-        _text = _text.replace(_old, _new)
-    _text = _text.replace(("⭐ Premium sotib olish", "⭐ Купить Премиум", "⭐ Buy Premium")[_i], MENU_LABELS["premium"][_i])
-    _friend = MENU_LABELS["invite"][_i] + (": do'stingiz tarif olsa, kun qo'shiladi", ": бонусные дни за друга", ": bonus days for a friend")[_i]
-    _stats = ("📊 STATISTIKA", "📊 СТАТИСТИКА", "📊 STATISTICS")[_i]
-    _guides.append(_text.replace("\n\n" + _stats, "\n" + _friend + "\n\n" + _stats))
-ROWS["guide"] = tuple(_guides)
+ROWS["guide"] = ("📖 Qo'llanma. Bo'limni tanlang:", "📖 Инструкция. Выберите раздел:", "📖 Guide. Choose a section:")
+ROWS.update({
+    "b_photo_remove": ("🚮 Rasmni olib tashlash", "🚮 Убрать фото", "🚮 Remove photo"),
+    "b_username": ("🔗 Username o'zgartirish", "🔗 Изменить username", "🔗 Change username"),
+    "b_presets": ("💾 Profil shablonlari", "💾 Шаблоны профиля", "💾 Profile templates"),
+    "b_rotate": ("🔄 Bio navbati", "🔄 Ротация bio", "🔄 Rotating bio"),
+    "b_nametime": ("🪪 Ism o'zi almashsin", "🪪 Авто-смена имени", "🪪 Auto-change name"),
+    "b_phototime": ("🌗 Rasm o'zi almashsin", "🌗 Авто-смена фото", "🌗 Auto-change photo"),
+    "b_add_preset": ("➕ Shablon qo'shish", "➕ Добавить шаблон", "➕ Add template"),
+    "b_clear_list": ("🗑 Ro'yxatni tozalash", "🗑 Очистить список", "🗑 Clear list"),
+    "b_at_work": ("💼 Ish vaqtida", "💼 В рабочее время", "💼 At work"), "b_after_work": ("🌙 Ishdan keyin", "🌙 После работы", "🌙 After work"),
+    "confirm_nophoto": ("Profil rasmi olib tashlansinmi?", "Убрать фото профиля?", "Remove the profile photo?"),
+    "ask_username": ("Yangi username yozing (5-32 ta lotin harfi, raqam yoki _ ):", "Новый username (5-32: латиница, цифры, _):", "New username (5-32 latin letters, digits or _):"),
+    "ask_preset": ("Shablonni bitta qatorda yozing:\nShablon nomi | Ism | Familiya | Bio\nMasalan: Ta'til | Ali | Valiyev | 1-sentyabrgacha ta'tildaman", "Одной строкой:\nНазвание | Имя | Фамилия | Bio", "In one line:\nTemplate name | First | Last | Bio"),
+    "presets_panel": ("💾 Shablonlar. Bosishingiz bilan ism va bio almashadi.", "💾 Шаблоны. Нажмите, чтобы применить имя и bio.", "💾 Templates. Press one to apply name and bio."),
+    "preset_used": ("✅ «{name}» shabloni qo'llandi. Avtomatik ism/bio almashishi to'xtatildi.", "✅ Шаблон «{name}» применён. Авто-смена имени/bio остановлена.", "✅ Template «{name}» applied. Automatic name/bio changes are stopped."),
+    "rotate_panel": ("🔄 Bio navbati (holati: {state})\n\n{items}\n\nBio qo'shing, keyin necha soatda almashishini tanlang.", "🔄 Ротация bio (состояние: {state})\n\n{items}\n\nДобавьте bio и выберите интервал.", "🔄 Rotating bio ({state})\n\n{items}\n\nAdd bios, then pick the interval."),
+    "every_hours": ("har {hours} soatda", "каждые {hours} ч", "every {hours} h"),
+    "nametime_panel": ("🪪 Ism jadvali\nIsh vaqtida: {work}\nIshdan keyin: {off}", "🪪 Расписание имени\nВ работе: {work}\nПосле: {off}", "🪪 Name schedule\nAt work: {work}\nAfter: {off}"),
+    "phototime_panel": ("🌗 Rasm jadvali\nIsh vaqtidagi rasm bor: {work}\nIshdan keyingi rasm bor: {off}", "🌗 Расписание фото\nРабочее фото: {work}\nПосле работы: {off}", "🌗 Photo schedule\nWork photo set: {work}\nAfter-work photo set: {off}"),
+    "needs_hours": ("Saqlandi. Ishlashi uchun «⏰ Ish vaqtini belgilash» tugmasida vaqtni kiriting.", "Сохранено. Задайте время в «⏰ Задать часы работы».", "Saved. Set the time in «⏰ Set work hours»."),
+    "list_full": ("Ko'pi bilan {limit} ta.", "Не больше {limit}.", "At most {limit}."),
+    "done": ("✅ Bajarildi.", "✅ Готово.", "✅ Done."),
+    "group_panel": ("👥 {title}\n\n🗑 O'chirilgan xabarlar: {deleted}\n🔇 Cheklashlar: {muted}\n🌙 Tungi rejim: {night}\n📅 Kunlik e'lon: {daily}\n🚫 Qo'shimcha taqiqlangan so'zlar: {words}\n\nModeratsiya uchun bot guruhda admin bo'lsin (xabar o'chirish, cheklash, qadash).",
+                    "👥 {title}\n\n🗑 Удалено: {deleted}\n🔇 Ограничений: {muted}\n🌙 Ночной режим: {night}\n📅 Ежедневный пост: {daily}\n🚫 Свои запрещённые слова: {words}\n\nДля модерации бот должен быть админом.",
+                    "👥 {title}\n\n🗑 Deleted: {deleted}\n🔇 Mutes: {muted}\n🌙 Night mode: {night}\n📅 Daily post: {daily}\n🚫 Your banned words: {words}\n\nModeration needs the bot to be a group admin."),
+    "b_answers": ("💬 Javoblar: ", "💬 Ответы: ", "💬 Answers: "),
+    "tg_swear": ("So'kinishga qarshi", "Анти-мат", "Anti-swearing"), "tg_links": ("Havolaga qarshi", "Анти-ссылки", "Anti-links"),
+    "tg_flood": ("Spamga qarshi", "Анти-флуд", "Anti-flood"), "tg_clean": ("Kirdi-chiqdini tozalash", "Чистить вход/выход", "Clean join/leave"),
+    "b_words": ("🚫 Taqiqlangan so'zlar", "🚫 Запрещённые слова", "🚫 Banned words"), "b_night": ("🌙 Tungi rejim", "🌙 Ночной режим", "🌙 Night mode"),
+    "b_welcome": ("👋 Kutib olish xabari", "👋 Приветствие", "👋 Welcome message"), "b_daily": ("📅 Kunlik e'lon", "📅 Ежедневный пост", "📅 Daily post"),
+    "b_post": ("✍️ E'lon yozish", "✍️ Написать пост", "✍️ Write a post"), "b_edit_post": ("📝 E'lonni tahrirlash", "📝 Изменить пост", "📝 Edit the post"),
+    "b_pin": ("📌 E'lonni qadash", "📌 Закрепить пост", "📌 Pin the post"), "b_del_post": ("🗑 E'lonni o'chirish", "🗑 Удалить пост", "🗑 Delete the post"),
+    "b_forgive": ("🤝 Ogohlantirishlarni nollash", "🤝 Сбросить предупреждения", "🤝 Reset warnings"), "b_leave": ("❌ Guruhni uzish", "❌ Отключить группу", "❌ Disconnect group"),
+    "confirm_leave": ("«{title}» sozlamalari o'chirilsinmi?", "Удалить настройки «{title}»?", "Delete the settings of «{title}»?"),
+    "no_post": ("Avval «✍️ E'lon yozish» orqali e'lon yuboring.", "Сначала отправьте пост.", "Send a post first."),
+    "ask_g_words": ("Taqiqlanadigan so'zlarni vergul bilan yozing:", "Слова через запятую:", "Words, separated by commas:"),
+    "ask_g_night": ("Tungi vaqtni yozing, masalan 23:00-07:00. Bu vaqtda a'zolar xabari o'chiriladi.", "Напишите время, например 23:00-07:00. Сообщения участников будут удаляться.", "Write the hours, e.g. 23:00-07:00. Members' messages are deleted then."),
+    "ask_g_welcome": ("Kutib olish matnini yozing. {{ism}} o'rniga yangi a'zo ismi qo'yiladi.", "Текст приветствия. {{ism}} заменится на имя.", "Welcome text. {{ism}} becomes the member's name."),
+    "ask_g_daily": ("Vaqt va matnni yozing, masalan:\n09:00 Xayrli tong! Darslar 10:00 da boshlanadi.", "Время и текст, например:\n09:00 Доброе утро!", "Time and text, e.g.:\n09:00 Good morning!"),
+    "ask_g_post": ("Guruhga yuboriladigan e'lonni yozing:", "Напишите пост для группы:", "Write the post for the group:"),
+    "ask_g_edit": ("E'lonning yangi matnini yozing:", "Новый текст поста:", "New text of the post:"),
+    "mod_failed": ("⚠️ «{title}»: amal bajarilmadi. Bot ham, siz ham guruhda admin ekaningizni tekshiring.", "⚠️ «{title}»: не выполнено. Бот и вы должны быть админами.", "⚠️ «{title}»: action failed. Both you and the bot must be admins."),
+    "warn_swear": ("⚠️ {who}, so'kinish mumkin emas. Ogohlantirish: {count}/{limit}", "⚠️ {who}, без мата. Предупреждение {count}/{limit}", "⚠️ {who}, no swearing. Warning {count}/{limit}"),
+    "warn_link": ("⚠️ {who}, havola yuborish mumkin emas. Ogohlantirish: {count}/{limit}", "⚠️ {who}, ссылки запрещены. Предупреждение {count}/{limit}", "⚠️ {who}, links are not allowed. Warning {count}/{limit}"),
+    "warn_muted": ("🔇 {who} {minutes} daqiqaga yozishdan cheklandi.", "🔇 {who} не может писать {minutes} мин.", "🔇 {who} is muted for {minutes} minutes."),
+    "warn_flood": ("🔇 {who}, ketma-ket ko'p xabar. {minutes} daqiqa tanaffus.", "🔇 {who}, слишком много сообщений. Пауза {minutes} мин.", "🔇 {who}, too many messages. {minutes} minute break."),
+})

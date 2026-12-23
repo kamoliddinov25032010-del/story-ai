@@ -31,7 +31,7 @@ async def scheduler(bot: Bot, assistant: Assistant) -> None:
             assistant.services.flush()
             for out in outs:  # one blocked chat must not stop the others
                 try:
-                    await send(bot, [out])
+                    await send(bot, [out], assistant)
                 except Exception:
                     logging.getLogger("storyai.bot").exception("scheduled send failed")
         except Exception:

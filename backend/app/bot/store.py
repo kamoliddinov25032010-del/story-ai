@@ -20,7 +20,22 @@ class Group:
     chat_id: int
     owner_id: int
     title: str = ""
-    mode: str = "mention"  # mention | all | off
+    mode: str = "mention"  # AI answers: mention | all | off
+    swear: bool = False  # moderation switches
+    links: bool = False
+    flood: bool = False
+    clean: bool = False  # remove "joined"/"left" service messages
+    welcome: str = ""
+    words: list[str] = field(default_factory=list)
+    warns: dict[str, int] = field(default_factory=dict)
+    night_start: int = -1
+    night_end: int = -1
+    daily_time: int = -1
+    daily_text: str = ""
+    daily_sent: str = ""
+    last_post: int = 0
+    deleted: int = 0
+    muted: int = 0
 
 
 @dataclass
@@ -45,6 +60,17 @@ class Owner:
     report_sent: str = ""
     days: dict[str, int] = field(default_factory=dict)  # answers per past day, for the weekly view
     paused_until: float = 0  # unix time
+    presets: dict[str, dict[str, str]] = field(default_factory=dict)  # profile templates
+    rotate_bios: list[str] = field(default_factory=list)
+    rotate_hours: int = 0
+    rotate_index: int = -1
+    rotate_at: float = 0
+    name_work: str = ""  # "First|Last"
+    name_off: str = ""
+    name_applied: str = ""
+    photo_work: str = ""  # Telegram file ids
+    photo_off: str = ""
+    photo_applied: str = ""
     setup_step: int = -1  # -1 = not in the setup wizard; otherwise the question index
     setup_answers: list[str] = field(default_factory=list)
 

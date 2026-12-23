@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import timedelta
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
+from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatPermissions, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
                            PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
 
@@ -23,6 +24,7 @@ PAYLOAD = "sub:"  # followed by the plan
 groups = Router()
 GROUP_TYPES = {ChatType.GROUP, ChatType.SUPERGROUP}
 groups.message.filter(F.chat.type.in_(GROUP_TYPES))
+groups.edited_message.filter(F.chat.type.in_(GROUP_TYPES))
 
 
 def _tg_user(tg) -> TelegramUser:
@@ -53,6 +55,10 @@ async def _edit_profile(bot: Bot, out: Out) -> bool:
         if kind == "name":
             await bot.set_business_account_name(business_connection_id=out.profile_connection,
                                                 first_name=value[0], last_name=value[1])
+        elif kind == "username":
+            await bot.set_business_account_username(business_connection_id=out.profile_connection, username=value)
+        elif kind == "photo_remove":
+            await bot.remove_business_account_profile_photo(business_connection_id=out.profile_connection)
         elif kind == "bio":
             await bot.set_business_account_bio(business_connection_id=out.profile_connection, bio=value)
         else:
@@ -82,8 +88,48 @@ async def _broadcast(bot: Bot, chat_ids: list[int], text: str) -> int:
     return sent
 
 
-async def send(bot: Bot, outs: list[Out]) -> None:
+async def _is_admin(bot: Bot, chat_id: int, user_id: int) -> bool:
+    try:
+        member = await bot.get_chat_member(chat_id, user_id)
+    except Exception:
+        return False
+    return member.status in ("creator", "administrator")
+
+
+async def _moderate(bot: Bot, out: Out, assistant: Assistant | None) -> None:
+    """Perform a group action, only while its owner is still an admin of the group."""
+    kind, *args = out.mod
+    try:
+        if not await _is_admin(bot, out.chat_id, out.actor):
+            raise PermissionError("owner is not a group admin")
+        if kind == "delete":
+            await bot.delete_message(out.chat_id, args[0])
+        elif kind == "mute":
+            await bot.restrict_chat_member(out.chat_id, args[0], ChatPermissions(can_send_messages=False),
+                                           until_date=timedelta(minutes=args[1]))
+        elif kind == "pin":
+            await bot.pin_chat_message(out.chat_id, args[0])
+        elif kind == "edit":
+            await bot.edit_message_text(text=out.text, chat_id=out.chat_id, message_id=args[0])
+        elif kind == "post":
+            sent = await bot.send_message(out.chat_id, out.text)
+            group = assistant.store.groups.get(out.chat_id) if assistant else None
+            if group:
+                group.last_post = sent.message_id
+                assistant.save()
+    except Exception:
+        log.warning("group action %s failed chat=%s", kind, out.chat_id, exc_info=True)
+        try:
+            await bot.send_message(out.actor, out.fail)
+        except Exception:
+            log.info("could not tell owner=%s", out.actor)
+
+
+async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) -> None:
     for out in outs:
+        if out.mod:
+            await _moderate(bot, out, assistant)
+            continue
         if out.broadcast:
             chat_ids, body = out.broadcast
             out.text = out.text.format(sent=await _broadcast(bot, chat_ids, body), total=len(chat_ids))
@@ -110,7 +156,8 @@ def _can_reply(connection: BusinessConnection) -> bool:
 
 def _profile_rights(connection: BusinessConnection) -> tuple[str, ...]:
     rights = getattr(connection, "rights", None)
-    names = {"name": "can_edit_name", "bio": "can_edit_bio", "photo": "can_edit_profile_photo"}
+    names = {"name": "can_edit_name", "bio": "can_edit_bio", "photo": "can_edit_profile_photo",
+             "username": "can_edit_username"}
     return tuple(part for part, attr in names.items() if getattr(rights, attr, False))
 
 
@@ -177,19 +224,19 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    await send(bot, await assistant.on_text(user, message.text or ""))
+    await send(bot, await assistant.on_text(user, message.text or ""), assistant)
     assistant.save()
 
 
 # screens that open one from another: the next one takes the place of the previous message
-PANEL_PREFIXES = {"p", "bt", "hours", "qa", "qd", "g", "a", "pz", "ci"}
+PANEL_PREFIXES = {"pf", "gd", "p", "bt", "hours", "qa", "qd", "g", "a", "pz", "ci"}
 
 
 async def _replace_panel(callback: CallbackQuery, data: str, outs: list[Out]) -> bool:
     if data.partition(":")[0] not in PANEL_PREFIXES or len(outs) != 1 or callback.message is None:
         return False
     out = outs[0]
-    if not out.buttons or out.menu or out.profile or out.broadcast or out.document or out.chat_id != callback.from_user.id:
+    if not out.buttons or out.menu or out.profile or out.broadcast or out.document or out.mod or out.chat_id != callback.from_user.id:
         return False
     try:
         await callback.message.edit_text(out.text[:4000], reply_markup=_markup(out))
@@ -216,7 +263,7 @@ async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
     data = callback.data or ""
     outs = await assistant.on_button(user, data)
     if not await _replace_panel(callback, data, outs):
-        await send(bot, outs)
+        await send(bot, outs, assistant)
     assistant.save()
 
 
@@ -246,8 +293,41 @@ async def on_membership(event: ChatMemberUpdated, bot: Bot, assistant: Assistant
         log.info("could not message user=%s about a new chat", user.telegram_id)
 
 
+async def _enforce(bot: Bot, message: Message, assistant: Assistant, sender, text: str, edited: bool = False) -> bool:
+    group = await assistant.moderated_group(message.chat.id)
+    if group is None:
+        return False
+    kind = assistant.violation(group, sender.id, text, edited)
+    if not kind or await _is_admin(bot, message.chat.id, sender.id):  # admins are never punished
+        return False
+    await send(bot, await assistant.punish(group, message.message_id, sender.id, sender.full_name, kind), assistant)
+    assistant.save()
+    return True
+
+
+async def _on_service(bot: Bot, message: Message, assistant: Assistant) -> None:
+    group = await assistant.moderated_group(message.chat.id)
+    if group is None:
+        return
+    if group.clean:
+        await send(bot, [Out(group.chat_id, "", mod=("delete", message.message_id), actor=group.owner_id,
+                             fail=t("uz", "mod_failed", title=group.title))], assistant)
+    names = [m.full_name for m in message.new_chat_members or [] if not m.is_bot]
+    await send(bot, assistant.welcome(group, names))
+
+
+@groups.edited_message()
+async def on_group_edit(message: Message, bot: Bot, assistant: Assistant):
+    sender = message.from_user
+    if sender and not sender.is_bot and not message.sender_chat:
+        await _enforce(bot, message, assistant, sender, message.text or message.caption or "", edited=True)
+
+
 @groups.message()
 async def on_group_message(message: Message, bot: Bot, assistant: Assistant):
+    if message.new_chat_members or message.left_chat_member:
+        await _on_service(bot, message, assistant)
+        return
     sender = message.from_user
     # anonymous admins, channel posts and other bots are not answered
     if sender is None or sender.is_bot or message.sender_chat or message.is_automatic_forward:
@@ -262,6 +342,8 @@ async def on_group_message(message: Message, bot: Bot, assistant: Assistant):
             outs = await assistant.add_group(user, message.chat.id, message.chat.title or "?")
             assistant.save()
             await send(bot, outs)
+        return
+    if await _enforce(bot, message, assistant, sender, text):
         return
     if text.startswith("/"):
         return
