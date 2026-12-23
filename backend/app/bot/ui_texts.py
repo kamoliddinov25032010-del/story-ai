@@ -155,3 +155,62 @@ ROWS.update({
                       "Сохранено. Нажмите «⏰ Задать часы работы» и разрешите боту менять bio.",
                       "Saved. Press «⏰ Set work hours» and allow the bot to edit your bio."),
 })
+
+MENU_LABELS["invite"] = ("🎁 Do'stni taklif qilish", "🎁 Пригласить друга", "🎁 Invite a friend")
+SECTIONS["c_premium"] = ("premium", "profile", "groups", "invite")
+SECTION_OF["invite"] = "c_premium"
+MENU_LABELS["premium"] = ("⭐ Tariflar", "⭐ Тарифы", "⭐ Plans")
+PREVIOUS_LABELS.update({"⭐ Premium sotib olish": "premium", "⭐ Купить Премиум": "premium", "⭐ Buy Premium": "premium"})
+
+ROWS.update({
+    "premium_only": ("Bu qulaylik yuqoriroq tarifda. Tanlang:", "Эта функция доступна на платном тарифе. Выберите:", "This feature needs a paid plan. Choose:"),
+    "quota": ("Bugungi javob limiti tugadi. «⭐ Tariflar» tugmasini bosing.", "Дневной лимит ответов исчерпан. Нажмите «⭐ Тарифы».", "Today's reply limit is used up. Press «⭐ Plans»."),
+    "plans": (
+        "⭐ Tariflar (30 kun). Hozirgi: {current}\n\n🟢 Start — {start} ⭐\n• kuniga 150 javob, 4000 belgi ma'lumot\n• tayyor javoblar, ish vaqti, uslub, kunlik hisobot\n\n🔵 Pro — {plus} ⭐\n• kuniga 500 javob, 8000 belgi\n• Start + profil (ism, bio, rasm, avto-bio)\n\n🟣 Business — {business} ⭐\n• kuniga 2000 javob, 16000 belgi\n• Pro + guruhlar va kanal izohlari\n\nBepul: kuniga 30 javob, 1500 belgi.",
+        "⭐ Тарифы (30 дней). Сейчас: {current}\n\n🟢 Start — {start} ⭐\n• 150 ответов в день, 4000 символов\n• быстрые ответы, часы, стиль, отчёт\n\n🔵 Pro — {plus} ⭐\n• 500 ответов, 8000 символов\n• Start + профиль (имя, bio, фото, авто-bio)\n\n🟣 Business — {business} ⭐\n• 2000 ответов, 16000 символов\n• Pro + группы и комментарии канала\n\nБесплатно: 30 ответов, 1500 символов.",
+        "⭐ Plans (30 days). Current: {current}\n\n🟢 Start — {start} ⭐\n• 150 replies a day, 4000 characters\n• keyword replies, work hours, tone, daily report\n\n🔵 Pro — {plus} ⭐\n• 500 replies, 8000 characters\n• Start + profile (name, bio, photo, auto bio)\n\n🟣 Business — {business} ⭐\n• 2000 replies, 16000 characters\n• Pro + groups and channel comments\n\nFree: 30 replies, 1500 characters."),
+    "buy_plan": ("{name} — {stars} ⭐", "{name} — {stars} ⭐", "{name} — {stars} ⭐"),
+    "b_trial": ("🎁 {days} kun bepul sinash (Pro)", "🎁 {days} дня бесплатно (Pro)", "🎁 {days} days free (Pro)"),
+    "b_promo": ("🎟 Promokodim bor", "🎟 У меня промокод", "🎟 I have a promo code"),
+    "ask_promo": ("Promokodni yozing:", "Введите промокод:", "Enter the promo code:"),
+    "promo_bad": ("Promokod noto'g'ri yoki ishlatib bo'lingan.", "Промокод неверный или уже использован.", "The code is wrong or used up."),
+    "higher_active": ("Sizda bundan yuqori tarif amal qilyapti.", "У вас действует тариф выше.", "A higher plan is already active."),
+    "plan_on": ("🎉 {name} tarifi {days} kunga yoqildi.", "🎉 Тариф {name} включён на {days} дн.", "🎉 {name} is on for {days} days."),
+    "invite": ("🎁 Do'stingiz shu havola orqali kirib tarif sotib olsa, sizga {days} kun qo'shiladi.\n\n{link}\n\nTaklif qilganlaringiz: {friends}", "🎁 Если друг придёт по ссылке и купит тариф, вы получите {days} дней.\n\n{link}\n\nПриглашено: {friends}", "🎁 When a friend joins by this link and buys a plan, you get {days} days.\n\n{link}\n\nInvited: {friends}"),
+    "referral_reward": ("🎁 Taklif qilgan do'stingiz tarif oldi. Sizga {days} kun qo'shildi.", "🎁 Ваш друг купил тариф. Вам добавлено {days} дней.", "🎁 Your friend bought a plan. {days} days added."),
+    "expiring": ("⏳ Tarifingiz {date} kuni tugaydi. Uzaytirish:", "⏳ Тариф закончится {date}. Продлить:", "⏳ Your plan ends on {date}. Renew:"),
+    "b_append": ("➕ Qo'shib yozish", "➕ Дописать", "➕ Add more"),
+    "ask_append": ("Qo'shimcha ma'lumotni yozing. Uzun matnni bo'lib-bo'lib qo'shishingiz mumkin.", "Напишите дополнение. Длинный текст можно добавлять частями.", "Send the extra text. Long text can be added in parts."),
+    "b_revenue": ("💰 Daromad", "💰 Доход", "💰 Revenue"), "b_prices": ("🏷 Narxlarni o'zgartirish", "🏷 Изменить цены", "🏷 Change prices"),
+    "b_promos": ("🎟 Promokod yaratish", "🎟 Создать промокод", "🎟 Create promo code"), "b_ads": ("📢 Reklama havolalari", "📢 Рекламные ссылки", "📢 Ad links"),
+    "b_export": ("📤 Ro'yxatni yuklab olish", "📤 Скачать список", "📤 Download the list"), "b_new_ad": ("➕ Yangi havola", "➕ Новая ссылка", "➕ New link"),
+    "revenue": ("💰 Daromad (Stars, to'lovlar soni):\n\n{rows}", "💰 Доход (Stars, платежей):\n\n{rows}", "💰 Revenue (Stars, payments):\n\n{rows}"),
+    "export_done": ("📤 Foydalanuvchilar ro'yxati. Unda shaxsiy ma'lumot bor, ehtiyot saqlang.", "📤 Список пользователей. В нём личные данные, храните осторожно.", "📤 User list. It holds personal data, keep it safe."),
+    "prices": ("🏷 Qaysi tarif narxi o'zgaradi?", "🏷 Цену какого тарифа изменить?", "🏷 Which price to change?"),
+    "ask_price": ("{name} uchun yangi narxni yozing (1-10000 Stars):", "Новая цена для {name} (1-10000 Stars):", "New price for {name} (1-10000 Stars):"),
+    "promo_admin": ("🎟 Promokodlar:\n{items}\n\nYangisi uchun tarifni tanlang:", "🎟 Промокоды:\n{items}\n\nДля нового выберите тариф:", "🎟 Promo codes:\n{items}\n\nPick a plan for a new one:"),
+    "promo_days": ("Necha kunlik?", "На сколько дней?", "How many days?"), "promo_uses": ("Necha kishi ishlata oladi?", "Сколько человек?", "How many people?"),
+    "promo_made": ("✅ Promokod: {code}\n{name}, {days} kun, {uses} kishi", "✅ Промокод: {code}\n{name}, {days} дн., {uses} чел.", "✅ Code: {code}\n{name}, {days} days, {uses} people"),
+    "ads": ("📢 Har bir reklama joyiga alohida havola bering va natijani solishtiring.\n\n{items}", "📢 Для каждой площадки своя ссылка, сравнивайте результат.\n\n{items}", "📢 Use one link per advertising place and compare.\n\n{items}"),
+    "ad_row": ("• {name}: {joined} kirdi, {connected} uladi, {bought} sotib oldi\n{link}", "• {name}: {joined} пришли, {connected} подключили, {bought} купили\n{link}", "• {name}: {joined} joined, {connected} connected, {bought} bought\n{link}"),
+    "ask_ad": ("Havola nomini yozing (lotin harflari, raqam, _ ; masalan: kanal1):", "Название ссылки (латиница, цифры, _ ; например: kanal1):", "Link name (latin letters, digits, _ ; e.g. channel1):"),
+    "ad_made": ("✅ Havola tayyor:\n{link}", "✅ Ссылка готова:\n{link}", "✅ Your link:\n{link}"),
+})
+
+_GUIDE_EDITS = {
+    0: {"(Premium, 21:00": "(Start, 21:00", "(Premium)": "(Start)", "ism, bio, rasm, bio'ning o'zi almashishi": "ism, bio, rasm, avto-bio (Pro)",
+        "guruhlar va kanal izohlari": "guruhlar va kanal izohlari (Business)", "Telegram Stars bilan": "Start, Pro, Business; bepul sinov va promokod"},
+    1: {"(Premium, приходит": "(Start, приходит", "(Premium)": "(Start)", "имя, bio, фото, авто-bio": "имя, bio, фото, авто-bio (Pro)",
+        "группы и комментарии канала": "группы и комментарии канала (Business)", "за Telegram Stars": "Start, Pro, Business; пробный период и промокод"},
+    2: {"(Premium, sent": "(Start, sent", "(Premium)": "(Start)", "name, bio, photo, auto bio": "name, bio, photo, auto bio (Pro)",
+        "groups and channel comments": "groups and channel comments (Business)", "with Telegram Stars": "Start, Pro, Business; free trial and promo codes"},
+}
+_guides = []
+for _i, _text in enumerate(ROWS["guide"]):
+    for _old, _new in _GUIDE_EDITS[_i].items():
+        _text = _text.replace(_old, _new)
+    _text = _text.replace(("⭐ Premium sotib olish", "⭐ Купить Премиум", "⭐ Buy Premium")[_i], MENU_LABELS["premium"][_i])
+    _friend = MENU_LABELS["invite"][_i] + (": do'stingiz tarif olsa, kun qo'shiladi", ": бонусные дни за друга", ": bonus days for a friend")[_i]
+    _stats = ("📊 STATISTIKA", "📊 СТАТИСТИКА", "📊 STATISTICS")[_i]
+    _guides.append(_text.replace("\n\n" + _stats, "\n" + _friend + "\n\n" + _stats))
+ROWS["guide"] = tuple(_guides)

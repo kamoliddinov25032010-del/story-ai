@@ -11,6 +11,7 @@ from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery,
                            PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
 
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
+from app.bot.plans import NAMES, SOLD
 from app.bot.texts import ADMIN_LABEL, MENU, t
 from app.bot.ui_texts import SECTIONS
 from app.security.telegram_auth import TelegramUser
@@ -18,7 +19,7 @@ from app.security.telegram_auth import TelegramUser
 log = logging.getLogger("storyai.bot")
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
-PAYLOAD = "premium30"
+PAYLOAD = "sub:"  # followed by the plan
 groups = Router()
 GROUP_TYPES = {ChatType.GROUP, ChatType.SUPERGROUP}
 groups.message.filter(F.chat.type.in_(GROUP_TYPES))
@@ -91,6 +92,10 @@ async def send(bot: Bot, outs: list[Out]) -> None:
                 out.text = out.fail
             if not out.text:  # a scheduled change that worked: nothing to say
                 continue
+        if out.document:
+            name, content = out.document
+            await bot.send_document(out.chat_id, BufferedInputFile(content, filename=name), caption=out.text)
+            continue
         # plain text on purpose: customer and AI content is never interpreted as markup
         await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out),
                                business_connection_id=out.connection_id or None,
@@ -139,15 +144,21 @@ async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
 
 @router.pre_checkout_query()
 async def on_pre_checkout(query: PreCheckoutQuery, assistant: Assistant):
-    valid = (query.invoice_payload == PAYLOAD and query.currency == "XTR"
-             and query.total_amount == assistant.settings.premium_stars)
-    await query.answer(ok=valid, error_message=None if valid else "Please request a new invoice: /premium")
+    plan = query.invoice_payload.removeprefix(PAYLOAD)
+    valid = (plan in SOLD and query.currency == "XTR" and query.total_amount == assistant.price(plan))
+    if valid:
+        user = await assistant.services.users.upsert_from_telegram(_tg_user(query.from_user))
+        valid = not user.is_banned and await assistant.can_take(user, plan)
+    await query.answer(ok=valid, error_message=None if valid else "Open the plans screen and try again.")
 
 
 @router.message(F.successful_payment)
 async def on_paid(message: Message, bot: Bot, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    outs = await assistant.grant_premium(user, message.successful_payment.telegram_payment_charge_id)
+    payment = message.successful_payment
+    plan = payment.invoice_payload.removeprefix(PAYLOAD)
+    outs = await assistant.grant_premium(user, payment.telegram_payment_charge_id,
+                                         plan if plan in SOLD else "pro", payment.total_amount)
     assistant.save()  # before the confirmation: the purchase must not be lost
     await send(bot, outs)
 
@@ -178,7 +189,7 @@ async def _replace_panel(callback: CallbackQuery, data: str, outs: list[Out]) ->
     if data.partition(":")[0] not in PANEL_PREFIXES or len(outs) != 1 or callback.message is None:
         return False
     out = outs[0]
-    if not out.buttons or out.menu or out.profile or out.broadcast or out.chat_id != callback.from_user.id:
+    if not out.buttons or out.menu or out.profile or out.broadcast or out.document or out.chat_id != callback.from_user.id:
         return False
     try:
         await callback.message.edit_text(out.text[:4000], reply_markup=_markup(out))
@@ -191,11 +202,16 @@ async def _replace_panel(callback: CallbackQuery, data: str, outs: list[Out]) ->
 async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
     await callback.answer()
     user = await assistant.services.users.upsert_from_telegram(_tg_user(callback.from_user))
-    if callback.data == "buy" and not user.is_banned:
+    prefix, _, plan = (callback.data or "").partition(":")
+    if prefix == "buy" and plan in SOLD and not user.is_banned:
+        if not await assistant.can_take(user, plan):
+            await send(bot, [Out(user.telegram_id, t(user.language_code, "higher_active"))])
+            return
         await bot.send_invoice(
-            chat_id=user.telegram_id, title="Premium", description=t(user.language_code, "invoice", days=PREMIUM_DAYS),
-            payload=PAYLOAD, currency="XTR", provider_token="",
-            prices=[LabeledPrice(label="Premium", amount=assistant.settings.premium_stars)])
+            chat_id=user.telegram_id, title=NAMES[plan],
+            description=t(user.language_code, "invoice", days=PREMIUM_DAYS),
+            payload=PAYLOAD + plan, currency="XTR", provider_token="",
+            prices=[LabeledPrice(label=NAMES[plan], amount=assistant.price(plan))])
         return
     data = callback.data or ""
     outs = await assistant.on_button(user, data)

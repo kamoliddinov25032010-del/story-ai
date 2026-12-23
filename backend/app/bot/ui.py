@@ -5,11 +5,13 @@ import hashlib
 from datetime import datetime, timezone
 
 from app.bot.more import BROADCAST_MAX
+from app.bot.plans import NAMES, NEEDS, SOLD
 from app.bot.premium import BIO_MAX, KEY_MAX, QUICK_MAX
 from app.bot.texts import t
 from app.bot.ui_texts import ADMIN_LABEL  # noqa: F401  (re-exported)
 from app.repositories import UserRecord
 
+INFO_LIMITS = {"free": 1500, "start": 4000, "plus": 8000, "pro": 8000, "business": 16000}
 PREMIUM_PANELS = ("profile", "hours", "quick", "biotime", "name", "bio", "groups")
 HOUR_PRESETS = ("09:00-18:00", "08:00-17:00", "10:00-20:00")
 
@@ -37,19 +39,13 @@ class ButtonUI:
         self._pending[tg] = (kind, data)
         return [Out(tg, prompt, buttons=(extra or []) + [[(t(lang, "b_cancel"), "x:")]])]
 
-    def _buy(self, tg: int, lang: str) -> list:
-        from app.bot.assistant import Out
-
-        return [Out(tg, t(lang, "premium_only"),
-                    buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
-
     async def panel(self, user: UserRecord, action: str) -> list:
         from app.bot.assistant import Out
 
         lang, tg = user.language_code, user.telegram_id
         owner = self.store.owner(tg)
-        if not await self.is_premium(user):
-            return self._buy(tg, lang)
+        if not await self.allowed(user, action):
+            return self._buy(tg, lang, NEEDS.get(action, 1))
         b = lambda key, data: (t(lang, key), data)
         if action == "profile":
             return [Out(tg, t(lang, "profile_panel"), buttons=[
@@ -96,6 +92,20 @@ class ButtonUI:
                 [(t(lang, "b_send_all"), "a:send"), (t(lang, "b_cancel"), "x:")]])]
         if kind == "test":
             return await self.try_reply(user, text)
+        if kind in ("price", "ad"):
+            if tg not in self.settings.admin_telegram_ids:
+                return [Out(tg, t(lang, "expired"))]
+            return self.growth_input(tg, lang, kind, data, text.strip())
+        if kind == "promo":
+            return await self.redeem(user, text)
+        if kind == "append":
+            owner = self.store.owner(tg)
+            limit = INFO_LIMITS[await self.services.usage.plan_for(user.id)]
+            combined = (owner.info + "\n" + text).strip()
+            if len(combined) > limit:
+                return [Out(tg, t(lang, "info_length", limit=limit))]
+            owner.info = combined
+            return [Out(tg, t(lang, "info_saved"), buttons=[[(t(lang, "b_append"), "add:")]])]
         if not await self.is_premium(user):
             return self._buy(tg, lang)
         if kind == "quick_key":
@@ -130,6 +140,14 @@ class ButtonUI:
             return await self._setup_answer(user, owner, "-") if owner.setup_step >= 0 else [Out(tg, t(lang, "expired"))]
         if prefix == "a":
             return await self.admin_button(user, value)
+        if prefix == "tr":
+            return await self.start_trial(user)
+        if prefix == "pc":
+            return self._ask(tg, lang, "promo", t(lang, "ask_promo"))
+        if prefix == "add":
+            return self._ask(tg, lang, "append", t(lang, "ask_append"))
+        if prefix == "buy":  # a button from before the tiers
+            return await self.plans_screen(user)
         if prefix == "try":
             return self._ask(tg, lang, "test", t(lang, "ask_test"))
         if prefix == "pz":
@@ -144,8 +162,10 @@ class ButtonUI:
                 [(t(lang, "b_yes_delete"), "ci:yes"), (t(lang, "b_cancel"), "x:")]])]
         if prefix not in ("p", "bt", "hours", "qa", "qd", "g"):
             return None
-        if not await self.is_premium(user):
-            return self._buy(tg, lang)
+        need = {"g": "groups", "bt": "biotime"}.get(prefix, value if prefix == "p" else prefix)
+        need = "bio" if need == "bioclear" else need
+        if not await self.allowed(user, need):
+            return self._buy(tg, lang, NEEDS.get(need, 1))
         self.reset_waiting(tg)
         owner = self.store.owner(tg)
         if prefix == "p":
@@ -187,7 +207,9 @@ class ButtonUI:
             [b("b_stats", "a:stats"), b("b_users", "a:users")],
             [b("b_premium_list", "a:premium"), b("b_banned_list", "a:banned")],
             [b("b_feedbacks", "a:feedbacks"), b("b_payments", "a:payments")],
-            [b("b_broadcast", "a:broadcast"), b("b_find", "a:find")]])]
+            [b("b_broadcast", "a:broadcast"), b("b_find", "a:find")],
+            [b("b_revenue", "a:revenue"), b("b_prices", "a:prices")],
+            [b("b_promos", "a:promo"), b("b_ads", "a:ads")], [b("b_export", "a:export")]])]
 
     async def admin_card(self, tg: int, lang: str, raw: str) -> list:
         from app.bot.assistant import Out
@@ -203,9 +225,9 @@ class ButtonUI:
         until = f"{sub.expires_at.astimezone(timezone.utc):%Y-%m-%d}" if plan != "free" and sub and sub.expires_at else "—"
         ban = ("b_unban", f"a:unban:{target}") if record.is_banned else ("b_ban", f"a:ban:{target}")
         b = lambda key, data: (t(lang, key), data)
-        return [Out(tg, t(lang, "user_card", id=target, name=record.first_name or "?", plan=plan, until=until,
+        return [Out(tg, t(lang, "user_card", id=target, name=record.first_name or "?", plan=NAMES[plan], until=until,
                           banned=t(lang, "yes" if record.is_banned else "no")), buttons=[
-            [b("b_grant30", f"a:grant:{target}:30"), b("b_grant90", f"a:grant:{target}:90")],
+            [(f"+30d {NAMES[p]}", f"a:grant:{target}:30:{p}") for p in SOLD],
             [b("b_revoke", f"a:revoke:{target}"), b(*ban)], [b("b_message", f"a:msg:{target}")],
             [b("b_back", "a:users")]])]
 
@@ -219,6 +241,8 @@ class ButtonUI:
         draft = self._broadcast.pop(tg, None)
         self.reset_waiting(tg)
         back = [[(t(lang, "b_back"), "a:panel")]]
+        if action in ("revenue", "export", "prices", "price", "promo", "ads", "newad"):
+            return await self.growth_admin(tg, lang, action, rest)
         if action == "send":
             if draft is None:  # already sent or cancelled: a second press must not repeat it
                 return [Out(tg, t(lang, "expired"))]

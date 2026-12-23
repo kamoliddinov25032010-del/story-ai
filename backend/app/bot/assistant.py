@@ -14,10 +14,11 @@ from typing import Callable
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
 from app.bot.groups import GroupFeatures
 from app.bot.more import MoreFeatures
+from app.bot.plans import RANK, SOLD, PlanFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
                              quick_answer)
 from app.bot.store import AssistantStore, Draft, Owner
-from app.bot.ui import PREMIUM_PANELS, ButtonUI
+from app.bot.ui import INFO_LIMITS, PREMIUM_PANELS, ButtonUI
 from app.bot.ui_texts import SECTION_OF, SECTIONS
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
 from app.config import Settings
@@ -27,7 +28,7 @@ from app.repositories import UserRecord
 from app.security.telegram_auth import TelegramUser
 
 log = logging.getLogger("storyai.assistant")
-INFO_MAX = {"free": 1500, "pro": 8000, "business": 8000}
+INFO_MAX = INFO_LIMITS
 MESSAGE_MAX = 1000
 OWNER_PAUSE_SECONDS = 600  # the owner is talking themselves: stay out of the way
 PREMIUM_DAYS = 30
@@ -54,9 +55,10 @@ class Out:
     reply_to: int = 0  # message answered in a group
     section: str = ""  # which layer of the keyboard to show, "" = categories
     broadcast: tuple = ()  # (chat ids, text); `text` then reports {sent}/{total}
+    document: tuple = ()  # (file name, bytes), sent with `text` as the caption
 
 
-class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
+class Assistant(PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
@@ -100,6 +102,7 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
         lang, tg = user.language_code, user.telegram_id
         if user.is_banned:
             return [Out(tg, t(lang, "banned"))]
+        newcomer = tg not in self.store.owners
         owner = self.store.owner(tg)
         action = menu_action(text)
         arg = ""
@@ -137,6 +140,10 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
             self._section[tg] = action if action in SECTIONS else ""
         elif action in SECTION_OF:
             self._section[tg] = SECTION_OF[action]
+        if action == "start" and arg and newcomer:
+            self.arrived(tg, arg)
+        if action == "invite":
+            return self.invite_screen(tg, lang)
         if action in SECTIONS or action == "back":
             return [Out(tg, t(lang, "sec_" + action), menu=lang)]
         if action == "admin" and not arg and tg in self.settings.admin_telegram_ids:
@@ -163,8 +170,7 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
             return [Out(tg, t(lang, "feedback_ask"))]
         if action == "faq":
             if not await self.is_premium(user):
-                return [Out(tg, t(lang, "premium_only"),
-                            buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
+                return self._buy(tg, lang)
             return [Out(tg, t(lang, "faq_intro"),
                         buttons=[[(t(lang, "faq_" + topic), f"faq:{topic}")] for topic in FAQ_TOPICS])]
         if action in PREMIUM_COMMANDS:
@@ -174,7 +180,7 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
         if action == "info":
             self._waiting_info.add(tg)
             current = t(lang, "info_current", info=owner.info[:3000]) if owner.info else ""
-            clear = [[(t(lang, "b_clear_info"), "ci:ask")]] if owner.info else []
+            clear = [[(t(lang, "b_append"), "add:")], [(t(lang, "b_clear_info"), "ci:ask")]] if owner.info else []
             return [Out(tg, t(lang, "ask_info") + current, buttons=clear)]
         if action == "mode":
             return [self._mode_menu(tg, lang, owner)]
@@ -186,8 +192,7 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
                               mode=t(lang, "mode_" + owner.mode), info=t(lang, "yes" if owner.info else "no"),
                               plan=PLAN_NAMES[snap["plan"]], used=used["used"], limit=used["limit"]), menu=lang)]
         if action == "premium":
-            return [Out(tg, t(lang, "premium", stars=self.settings.premium_stars, days=PREMIUM_DAYS),
-                        buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
+            return await self.plans_screen(user)
         if action == "language":
             return [Out(tg, t(lang, "language_prompt"),
                         buttons=[[(name, f"lang:{code}")] for code, name in LANGUAGE_NAMES.items()])]
@@ -248,18 +253,16 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
         return [Out(tg, t(lang, "expired"))]
 
     # ------------------------------------------------------------ payments (Telegram Stars)
-    async def grant_premium(self, user: UserRecord, charge_id: str) -> list[Out]:
+    async def grant_premium(self, user: UserRecord, charge_id: str, plan: str = "pro", stars: int = 0) -> list[Out]:
+        outs = []
         if charge_id not in self.store.payments:  # Telegram may deliver an update twice
-            now = datetime.now(timezone.utc)
-            current = await self.services.usage.subscription(user.id)
-            start = max(now, current.expires_at) if current and current.expires_at else now
-            await self.services.usage.set_plan(user.id, "pro", start + timedelta(days=PREMIUM_DAYS))
             self.store.payments.add(charge_id)
-            self.services.save()
-            self.services.flush()  # a purchase is written at once, not on the next throttled save
-            self._log_payment(user.telegram_id, self.settings.premium_stars, PREMIUM_DAYS, "stars")
-        return self._flag_admin([
-            Out(user.telegram_id, t(user.language_code, "premium_on", days=PREMIUM_DAYS), menu=user.language_code)])
+            self._log_payment(user.telegram_id, stars or self.price(plan), PREMIUM_DAYS, "stars")
+            await self.activate(user, plan, PREMIUM_DAYS)
+            outs = await self.reward_referrer(user.telegram_id)
+        name = PLAN_NAMES[await self.services.usage.plan_for(user.id)]
+        return self._flag_admin([Out(user.telegram_id, t(user.language_code, "plan_on", name=name, days=PREMIUM_DAYS),
+                                     menu=user.language_code)]) + outs
 
     # ------------------------------------------------------------ business account
     async def on_connection(self, owner_tg: TelegramUser, connection_id: str, enabled: bool, can_reply: bool,
@@ -486,7 +489,8 @@ class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
                 days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else PREMIUM_DAYS
                 if not 1 <= days <= 365:
                     return say("Kun 1 dan 365 gacha bo'lishi kerak")
-                await usage.set_plan(record.id, "pro", datetime.now(timezone.utc) + timedelta(days=days))
+                plan = parts[2] if len(parts) > 2 and parts[2] in SOLD else "pro"
+                await usage.set_plan(record.id, plan, datetime.now(timezone.utc) + timedelta(days=days))
                 self._log_payment(target, 0, days, f"admin:{tg}", by=tg)
                 self.services.save()
                 self.services.flush()

@@ -5,7 +5,7 @@ import logging
 from datetime import timedelta
 
 from app.bot.premium import quick_answer
-from app.bot.texts import t
+from app.bot.texts import PLAN_NAMES, t
 from app.errors import QuotaExceeded
 from app.repositories import UserRecord
 
@@ -111,7 +111,7 @@ class MoreFeatures:
                     continue
                 sub = await self.services.usage.subscription(record.id)
                 until = f"{sub.expires_at:%d.%m}" if sub and sub.expires_at else "∞"
-                label = f"{record.first_name or '?'} · {until}"
+                label = f"{record.first_name or '?'} · {PLAN_NAMES[await self.services.usage.plan_for(record.id)]} · {until}"
             rows.append([(label[:50], f"a:u:{telegram_id}")])
         title = t(lang, "list_" + kind, count=len(rows))
         return [Out(tg, title, buttons=rows[-30:] + [[(t(lang, "b_back"), "a:panel")]])]

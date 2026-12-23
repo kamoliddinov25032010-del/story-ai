@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
+from app.bot.plans import NEEDS
 from app.bot.store import Owner
 from app.bot.texts import t
 from app.repositories import UserRecord
@@ -81,9 +82,9 @@ class PremiumFeatures:
         lang, tg = user.language_code, user.telegram_id
         owner = self.store.owner(tg)
         say = lambda key, **kw: [Out(tg, t(lang, key, **kw))]
-        if not await self.is_premium(user):
-            return [Out(tg, t(lang, "premium_only"),
-                        buttons=[[(t(lang, "buy", stars=self.settings.premium_stars), "buy")]])]
+        if not await self.allowed(user, action):
+            need = NEEDS.get(action, 1)
+            return [Out(tg, t(lang, "premium_only"), buttons=self.plan_buttons(lang, need))]
 
         if action in ("name", "bio", "photo"):
             if not owner.connection_id or action not in owner.rights:
@@ -162,7 +163,7 @@ class PremiumFeatures:
             return [Out(tg, t(lang, "use_menu"), menu=lang)]
         self._waiting_photo.discard(tg)
         owner = self.store.owner(tg)
-        if not await self.is_premium(user) or not owner.connection_id or "photo" not in owner.rights:
+        if not await self.allowed(user, "photo") or not owner.connection_id or "photo" not in owner.rights:
             return [Out(tg, t(lang, "no_right"))]
         return [self.profile_change(owner, lang, "photo", file_id)]
 
@@ -190,7 +191,9 @@ class PremiumFeatures:
             if user is None or user.is_banned or not await self.is_premium(user):
                 continue
             lang = user.language_code
-            if owner.connection_id and "bio" in owner.rights and owner.work_start >= 0:
+            outs += await self.expiry_reminder(user)
+            if (await self.allowed(user, "biotime") and owner.connection_id and "bio" in owner.rights
+                    and owner.work_start >= 0):
                 bio = owner.bio_work if in_work_hours(owner, now) else owner.bio_off
                 if bio and bio != owner.bio_applied:
                     owner.bio_applied = bio  # one attempt per switch, so a failure is not repeated every minute

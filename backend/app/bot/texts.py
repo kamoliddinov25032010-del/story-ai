@@ -209,7 +209,7 @@ MENU = {
 }
 
 LANGUAGE_NAMES = {"uz": "O'zbekcha", "ru": "Русский", "en": "English"}
-PLAN_NAMES = {"free": "Free", "pro": "Premium", "business": "Business"}
+PLAN_NAMES = {"free": "Free", "start": "Start", "plus": "Pro", "pro": "Premium", "business": "Business"}
 
 
 from app.bot.extras import NEW_TEXTS  # noqa: E402  (merged here so every language has every key)

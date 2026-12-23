@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 
+from app.bot.plans import NEEDS
 from app.bot.premium import in_work_hours, quick_answer
 from app.bot.store import Group
 from app.bot.texts import t
@@ -25,8 +26,8 @@ class GroupFeatures:
         lang, tg = user.language_code, user.telegram_id
         if user.is_banned:
             return []
-        if not await self.is_premium(user):
-            return self._buy(tg, lang)
+        if not await self.allowed(user, "groups"):
+            return self._buy(tg, lang, NEEDS["groups"])
         current = self.store.groups.get(chat_id)
         if current and current.owner_id != tg:
             return [Out(tg, t(lang, "group_taken"))]
@@ -69,7 +70,7 @@ class GroupFeatures:
             return []
         owner = self.store.owner(group.owner_id)
         user = await self.services.users.get_by_telegram_id(group.owner_id)
-        if owner.mode == "off" or self.is_paused(owner) or user is None or user.is_banned or not await self.is_premium(user):
+        if owner.mode == "off" or self.is_paused(owner) or user is None or user.is_banned or not await self.allowed(user, "groups"):
             return []
         if owner.reply_when and owner.work_start >= 0:
             if in_work_hours(owner, self.local_now()) != (owner.reply_when == "inside"):

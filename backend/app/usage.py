@@ -37,6 +37,14 @@ DEFAULT_LIMITS: dict[str, dict[str, Limit]] = {
         "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
         "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
     },
+    "start": {
+        "ideas": Limit("day", 15), "text": Limit("day", 30), "image": Limit("day", 8),
+        "video_search": Limit("day", 25), "reply": Limit("day", 150), "reel": Limit("day", 3),
+    },
+    "plus": {
+        "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
+        "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
+    },
     "business": {
         "ideas": Limit("day", 100), "text": Limit("day", 300), "image": Limit("day", 80),
         "video_search": Limit("day", 200), "reply": Limit("day", 2000), "reel": Limit("day", 40),

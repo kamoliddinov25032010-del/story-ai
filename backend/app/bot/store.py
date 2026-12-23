@@ -54,6 +54,7 @@ class AssistantStore:
         self._path = Path(path) if path else None
         self.owners: dict[int, Owner] = {}
         self.groups: dict[int, Group] = {}
+        self.growth: dict = {}  # prices, trials, promo codes, referrals, ad links (JSON values only)
         self.payments: set[str] = set()
         self.drafts: dict[str, Draft] = {}  # pending replies waiting for the owner's "send"
         self.feedback: list[dict] = []  # {telegram_id, name, text, at}
@@ -65,6 +66,7 @@ class AssistantStore:
             self.groups = {row["chat_id"]: Group(**row) for row in data.get("groups", [])}
             self.drafts = {key: Draft(**row) for key, row in data.get("drafts", {}).items()}
             self.feedback = data.get("feedback", [])
+            self.growth = data.get("growth", {})
             self.payment_log = data.get("payment_log", [])
 
     def owner(self, telegram_id: int) -> Owner:
@@ -82,6 +84,6 @@ class AssistantStore:
                                    "payments": sorted(self.payments),
                                    "groups": [asdict(g) for g in self.groups.values()],
                                    "drafts": {k: asdict(d) for k, d in self.drafts.items()},
-                                   "feedback": self.feedback, "payment_log": self.payment_log},
+                                   "feedback": self.feedback, "growth": self.growth, "payment_log": self.payment_log},
                                   ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, self._path)

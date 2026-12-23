@@ -5,6 +5,7 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Rejimlar: avval tasdiqlash (standart), avtomatik, o'chirilgan.
 - Bilmagan savolni egasiga uzatadi. Egasi o'zi yozsa, shu chatda 10 daqiqa jim turadi.
 - Premium qulayliklar (`/name`, `/bio`, `/photo`, `/biotime`, `/hours`, `/quick`, `/style`, `/report`). Profil uchun botga Telegram'da profilni tahrirlash ruxsati kerak. Vaqtlar `USAGE_UTC_OFFSET_HOURS` bo'yicha.
+- Tariflar: Start (75 ⭐), Pro (`PREMIUM_STARS`, standart 150 ⭐), Business (400 ⭐); narxlarni admin paneldan o'zgartirish mumkin.
 - Barcha funksiyalar tugmalarda. Admin panel tugmasi faqat `ADMIN_TELEGRAM_IDS` dagi foydalanuvchilarga ko'rinadi.
 - Guruhlar (Premium): botni guruhga qo'shing; "har bir xabar" rejimi uchun uni admin qiling. Kanal izohlari uchun muhokama guruhiga qo'shing.
 - Bepul: kuniga 30 javob, 1500 belgi. Premium (Telegram Stars, 30 kun): 500 javob, 8000 belgi.
