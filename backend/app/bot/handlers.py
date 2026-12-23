@@ -11,6 +11,7 @@ from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery,
 
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
 from app.bot.texts import ADMIN_LABEL, MENU, t
+from app.bot.ui_texts import SECTIONS
 from app.security.telegram_auth import TelegramUser
 
 log = logging.getLogger("storyai.bot")
@@ -33,11 +34,14 @@ def _markup(out: Out):
             [InlineKeyboardButton(text=label, url=data) if data.startswith("https://")
              else InlineKeyboardButton(text=label, callback_data=data) for label, data in row] for row in out.buttons])
     if out.menu:
-        labels = list(MENU[out.menu].values())
-        if out.admin:
+        names = MENU[out.menu]
+        labels = [names[action] for action in SECTIONS.get(out.section, SECTIONS)]
+        if out.section:
+            labels.append(names["back"])
+        elif out.admin:
             labels.append(ADMIN_LABEL[out.menu])
         return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=[
-            [KeyboardButton(text=x) for x in labels[i:i + 3]] for i in range(0, len(labels), 3)])
+            [KeyboardButton(text=x) for x in labels[i:i + 2]] for i in range(0, len(labels), 2)])
     return None
 
 
@@ -145,6 +149,23 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     assistant.save()
 
 
+# screens that open one from another: the next one takes the place of the previous message
+PANEL_PREFIXES = {"p", "bt", "hours", "qa", "qd", "g", "a"}
+
+
+async def _replace_panel(callback: CallbackQuery, data: str, outs: list[Out]) -> bool:
+    if data.partition(":")[0] not in PANEL_PREFIXES or len(outs) != 1 or callback.message is None:
+        return False
+    out = outs[0]
+    if not out.buttons or out.menu or out.profile or out.chat_id != callback.from_user.id:
+        return False
+    try:
+        await callback.message.edit_text(out.text[:4000], reply_markup=_markup(out))
+    except Exception:  # an old or unchanged message cannot be edited: send a new one instead
+        return False
+    return True
+
+
 @router.callback_query()
 async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
     await callback.answer()
@@ -155,7 +176,10 @@ async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
             payload=PAYLOAD, currency="XTR", provider_token="",
             prices=[LabeledPrice(label="Premium", amount=assistant.settings.premium_stars)])
         return
-    await send(bot, await assistant.on_button(user, callback.data or ""))
+    data = callback.data or ""
+    outs = await assistant.on_button(user, data)
+    if not await _replace_panel(callback, data, outs):
+        await send(bot, outs)
     assistant.save()
 
 

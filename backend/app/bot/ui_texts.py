@@ -1,8 +1,24 @@
 """Texts of the button screens. They override older texts that told people to type commands."""
 from __future__ import annotations
 
-# action -> label, in the order of the main keyboard (three per row)
+# The keyboard has two layers: categories first, then the buttons of the chosen one.
+SECTIONS: dict[str, tuple[str, ...]] = {
+    "c_data": ("setup", "info", "faq", "quick"),
+    "c_reply": ("mode", "style", "hours"),
+    "c_premium": ("premium", "profile", "groups"),
+    "c_stats": ("status", "report"),
+    "c_help": ("guide", "help", "language", "feedback", "paysupport"),
+}
+SECTION_OF = {action: section for section, actions in SECTIONS.items() for action in actions}
+
+# action -> label
 MENU_LABELS = {
+    "c_data": ("📚 Bilimlar", "📚 База знаний", "📚 Knowledge"),
+    "c_reply": ("🤖 Javob berish", "🤖 Ответы", "🤖 Replies"),
+    "c_premium": ("💎 Imkoniyatlar", "💎 Возможности", "💎 Extras"),
+    "c_stats": ("📊 Natijalar", "📊 Результаты", "📊 Results"),
+    "c_help": ("⚙️ Sozlama va yordam", "⚙️ Настройки и помощь", "⚙️ Settings and help"),
+    "back": ("⬅️ Asosiy menyu", "⬅️ Главное меню", "⬅️ Main menu"),
     "setup": ("🧭 Ma'lumot ustasi", "🧭 Мастер данных", "🧭 Setup wizard"),
     "info": ("📝 Ma'lumotlar", "📝 Информация", "📝 Information"),
     "mode": ("⚙️ Rejim", "⚙️ Режим", "⚙️ Mode"),
@@ -25,6 +41,12 @@ ADMIN_LABEL = {"uz": "🛠 Admin panel", "ru": "🛠 Админ-панель", "
 
 # key -> (uz, ru, en)
 ROWS = {
+    "sec_c_data": ("📚 Bilimlar: bot nimani bilishini shu yerda kiritasiz.", "📚 База знаний: что должен знать бот.", "📚 Knowledge: what the bot should know."),
+    "sec_c_reply": ("🤖 Javob berish: rejim, uslub va vaqt.", "🤖 Ответы: режим, стиль и часы.", "🤖 Replies: mode, style and hours."),
+    "sec_c_premium": ("💎 Imkoniyatlar: Premium, profil va guruhlar.", "💎 Возможности: Премиум, профиль и группы.", "💎 Extras: Premium, profile and groups."),
+    "sec_c_stats": ("📊 Natijalar: holat va hisobot.", "📊 Результаты: статус и отчёт.", "📊 Results: status and report."),
+    "sec_c_help": ("⚙️ Sozlama va yordam.", "⚙️ Настройки и помощь.", "⚙️ Settings and help."),
+    "sec_back": ("🏠 Asosiy menyu. Bo'limni tanlang:", "🏠 Главное меню. Выберите раздел:", "🏠 Main menu. Choose a section:"),
     "help": ("Pastdagi tugmalardan foydalaning. Bot faqat siz yozgan ma'lumotga tayanadi. Bilmasa, sizga xabar beradi.",
              "Пользуйтесь кнопками внизу. Бот опирается только на вашу информацию. Если не знает, сообщит вам.",
              "Use the buttons below. The bot relies only on your information and tells you when it cannot answer."),

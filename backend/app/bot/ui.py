@@ -60,7 +60,8 @@ class ButtonUI:
             return self._ask(tg, lang, "bio", t(lang, "ask_bio", limit=BIO_MAX), [[b("b_clear", "p:bioclear")]])
         if action == "biotime":
             return [Out(tg, t(lang, "biotime_panel", work=owner.bio_work or "—", off=owner.bio_off or "—"), buttons=[
-                [b("b_bio_work", "bt:work"), b("b_bio_off", "bt:off")], [b("b_stop", "bt:stop"), b("b_hours", "p:hours")]])]
+                [b("b_bio_work", "bt:work"), b("b_bio_off", "bt:off")], [b("b_stop", "bt:stop"), b("b_hours", "p:hours")],
+                [b("b_back", "p:profile")]])]
         if action == "hours":
             current = "—" if owner.work_start < 0 else "{:02d}:{:02d}-{:02d}:{:02d}".format(
                 *divmod(owner.work_start, 60), *divmod(owner.work_end, 60))

@@ -17,6 +17,7 @@ from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX
                              quick_answer)
 from app.bot.store import AssistantStore, Draft, Owner
 from app.bot.ui import PREMIUM_PANELS, ButtonUI
+from app.bot.ui_texts import SECTION_OF, SECTIONS
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
 from app.config import Settings
 from app.container import Services
@@ -50,6 +51,7 @@ class Out:
     fail: str = ""  # sent instead of `text` if the profile edit fails
     admin: bool = False  # show the admin button on the main keyboard
     reply_to: int = 0  # message answered in a group
+    section: str = ""  # which layer of the keyboard to show, "" = categories
 
 
 class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
@@ -57,6 +59,7 @@ class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.now = now
+        self._section: dict[int, str] = {}  # the keyboard layer each owner is in
         self.bot_username = ""  # set at startup, for the add-to-group link
         self._pending: dict[int, tuple[str, str]] = {}  # value a button asked the owner to type
         self._waiting_photo: set[int] = set()
@@ -87,6 +90,7 @@ class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
         for out in outs:
             if out.menu:
                 out.admin = out.chat_id in self.settings.admin_telegram_ids
+                out.section = self._section.get(out.chat_id, "")
         return outs
 
     async def _owner_command(self, user: UserRecord, text: str) -> list[Out]:
@@ -126,6 +130,12 @@ class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
         self._waiting_faq.pop(tg, None)
         owner.setup_step = -1  # choosing another command leaves the setup wizard
         self._pending.pop(tg, None)
+        if action in SECTIONS or action in ("back", "start"):
+            self._section[tg] = action if action in SECTIONS else ""
+        elif action in SECTION_OF:
+            self._section[tg] = SECTION_OF[action]
+        if action in SECTIONS or action == "back":
+            return [Out(tg, t(lang, "sec_" + action), menu=lang)]
         if action == "admin" and not arg and tg in self.settings.admin_telegram_ids:
             return self.admin_panel(tg, lang)
         if action in PREMIUM_PANELS and not arg:

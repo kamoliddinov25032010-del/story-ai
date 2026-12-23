@@ -1,7 +1,7 @@
 import asyncio
 
 from app.bot.texts import MENU, t
-from app.bot.ui_texts import ADMIN_LABEL
+from app.bot.ui_texts import ADMIN_LABEL, SECTIONS
 from tests.test_assistant import OWNER, YES, setup, used
 from tests.test_extras import ADMIN, CUSTOMER, make, user_of
 from tests.test_premium import premium_setup
@@ -79,5 +79,19 @@ def test_groups(tmp_path):
         await bot.on_button(user, "g:-100")
         assert bot.store.groups[-100].mode == "off"
         assert await bot.on_group_message(-100, 3, 5, "V", "narxi?", addressed=True) == []
+
+    asyncio.run(go())
+
+
+def test_keyboard_has_two_layers(tmp_path):
+    async def go():
+        bot, user = await setup(tmp_path, [])
+        for section, actions in SECTIONS.items():
+            [out] = await bot.on_text(user, MENU["uz"][section])
+            assert out.section == section
+            [inner] = await bot.on_text(user, MENU["uz"][actions[-1]])
+            assert not inner.menu or inner.section == section  # stays in the same layer
+        assert (await bot.on_text(user, MENU["uz"]["back"]))[0].section == ""
+        assert set(MENU["uz"]) == set(SECTIONS) | {"back"} | {a for actions in SECTIONS.values() for a in actions}
 
     asyncio.run(go())
