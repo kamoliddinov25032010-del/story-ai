@@ -3,7 +3,7 @@ from __future__ import annotations
 
 TEXTS: dict[str, dict[str, str]] = {
     'uz': {
-        'welcome': "Salom, {name}! 👋\nMen shaxsiy chatlaringizga siz yozgan ma'lumot asosida javob beraman.\n\n1) 📝 Ma'lumotlar bo'limiga o'zingiz yoki o'quv markazingiz haqida yozing.\n2) Telegram → Sozlamalar → Telegram Business → Chatbotlar (yoki Profilni tahrirlash → Chatni avtomatlashtirish) bo'limiga bot username'ini kiriting va javob yozishga ruxsat bering.\n3) Rejimni tanlang.\n\nDiqqat: mijoz xabarlari javob tayyorlash uchun AI xizmatiga yuboriladi.",
+        'welcome': "Salom, {name}! 👋\nMen shaxsiy chatlaringizga siz yozgan ma'lumot asosida javob beraman.\n\n1) 📚 Bot bilimi bo'limida o'zingiz yoki o'quv markazingiz haqida yozing.\n2) Telegram → Sozlamalar → Telegram Business → Chatbotlar (yoki Profilni tahrirlash → Chatni avtomatlashtirish) bo'limiga bot username'ini kiriting va javob yozishga ruxsat bering.\n3) Rejimni tanlang.\n\nDiqqat: mijoz xabarlari javob tayyorlash uchun AI xizmatiga yuboriladi.",
         'help': "/info · /mode · /status · /premium · /language · /paysupport\nBot faqat siz yozgan ma'lumotga tayanadi. Bilmasa, sizga xabar beradi.",
         'use_menu': 'Menyudan tanlang 👇',
         'ask_info': "Kurslar, narxlar, jadval, manzil, telefon va ko'p so'raladigan savollarga javoblarni bitta xabarda yozib yuboring.",
@@ -28,7 +28,7 @@ TEXTS: dict[str, dict[str, str]] = {
         'language_set': "Til o'zgartirildi ✅",
         'banned': 'Hisobingiz cheklangan.',
         'expired': 'Bu tugma eskirgan.',
-        'connected': "✅ Akkaunt ulandi. 📝 Ma'lumotlarni kiriting va rejimni tanlang.",
+        'connected': "✅ Akkaunt ulandi. 📚 Bot bilimi bo'limida ma'lumot kiriting va rejimni tanlang.",
         'connected_no_rights': 'Akkaunt ulandi, lekin javob yozishga ruxsat berilmagan. Telegram sozlamalarida ruxsatni yoqing.',
         'disconnected': 'Akkaunt uzildi.',
         'not_connected': "Akkaunt ulanmagan yoki ruxsat yo'q.",
@@ -69,7 +69,7 @@ TEXTS: dict[str, dict[str, str]] = {
         'report': '📈 Bugun yuborilgan javoblar: {answered}\n\nJavobsiz qolgan savollar (oxirgilari):\n{questions}',
     },
     'ru': {
-        'welcome': 'Привет, {name}! 👋\nЯ отвечаю в ваших личных чатах на основе информации, которую вы напишете.\n\n1) В разделе 📝 Информация напишите о себе или об учебном центре.\n2) Telegram → Настройки → Telegram для бизнеса → Чат-боты (или Изменить профиль → Автоматизация чатов): укажите username бота и разрешите отвечать.\n3) Выберите режим.\n\nВнимание: сообщения клиентов отправляются в AI-сервис для подготовки ответа.',
+        'welcome': 'Привет, {name}! 👋\nЯ отвечаю в ваших личных чатах на основе информации, которую вы напишете.\n\n1) В разделе 📚 Что знает бот напишите о себе или об учебном центре.\n2) Telegram → Настройки → Telegram для бизнеса → Чат-боты (или Изменить профиль → Автоматизация чатов): укажите username бота и разрешите отвечать.\n3) Выберите режим.\n\nВнимание: сообщения клиентов отправляются в AI-сервис для подготовки ответа.',
         'help': '/info · /mode · /status · /premium · /language · /paysupport\nБот опирается только на вашу информацию. Если не знает, сообщит вам.',
         'use_menu': 'Выберите в меню 👇',
         'ask_info': 'Одним сообщением напишите курсы, цены, расписание, адрес, телефон и ответы на частые вопросы.',
@@ -94,7 +94,7 @@ TEXTS: dict[str, dict[str, str]] = {
         'language_set': 'Язык изменён ✅',
         'banned': 'Ваш аккаунт ограничен.',
         'expired': 'Эта кнопка устарела.',
-        'connected': '✅ Аккаунт подключён. Заполните 📝 информацию и выберите режим.',
+        'connected': '✅ Аккаунт подключён. Заполните раздел 📚 Что знает бот и выберите режим.',
         'connected_no_rights': 'Аккаунт подключён, но нет права отвечать. Включите его в настройках Telegram.',
         'disconnected': 'Аккаунт отключён.',
         'not_connected': 'Аккаунт не подключён или нет прав.',
@@ -135,7 +135,7 @@ TEXTS: dict[str, dict[str, str]] = {
         'report': '📈 Ответов отправлено сегодня: {answered}\n\nВопросы без ответа (последние):\n{questions}',
     },
     'en': {
-        'welcome': "Hi, {name}! 👋\nI answer your private chats using the information you give me.\n\n1) In 📝 Information, describe yourself or your learning centre.\n2) Telegram → Settings → Telegram Business → Chatbots (or Edit profile → Chat automation): enter the bot's username and allow it to reply.\n3) Choose a mode.\n\nNote: customers' messages are sent to an AI service to prepare replies.",
+        'welcome': "Hi, {name}! 👋\nI answer your private chats using the information you give me.\n\n1) In 📚 Bot knowledge, describe yourself or your learning centre.\n2) Telegram → Settings → Telegram Business → Chatbots (or Edit profile → Chat automation): enter the bot's username and allow it to reply.\n3) Choose a mode.\n\nNote: customers' messages are sent to an AI service to prepare replies.",
         'help': '/info · /mode · /status · /premium · /language · /paysupport\nThe bot relies only on your information and tells you when it cannot answer.',
         'use_menu': 'Pick from the menu 👇',
         'ask_info': 'Send one message with courses, prices, timetable, address, phone and answers to common questions.',
@@ -218,13 +218,13 @@ for _lang, _table in NEW_TEXTS.items():
     TEXTS[_lang].update(_table)
 
 
-from app.bot.ui_texts import ADMIN_LABEL, MENU_LABELS, ROWS  # noqa: E402
+from app.bot.ui_texts import ADMIN_LABEL, MENU_LABELS, PREVIOUS_LABELS, ROWS  # noqa: E402
 
 for _i, _lang in enumerate(("uz", "ru", "en")):
     TEXTS[_lang].update({key: row[_i] for key, row in ROWS.items()})
     MENU[_lang] = {action: labels[_i] for action, labels in MENU_LABELS.items()}
 # labels of keyboards sent before this version keep working
-_OLD_LABELS = {"🧰 Qulayliklar": "tools", "🧰 Функции": "tools", "🧰 Tools": "tools"}
+_OLD_LABELS = {"🧰 Qulayliklar": "tools", "🧰 Функции": "tools", "🧰 Tools": "tools", **PREVIOUS_LABELS}
 
 
 def t(lang: str, key: str, **kwargs) -> str:
