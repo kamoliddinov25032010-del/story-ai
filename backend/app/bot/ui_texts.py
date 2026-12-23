@@ -8,6 +8,7 @@ SECTIONS: dict[str, tuple[str, ...]] = {
     "c_premium": ("premium", "profile", "groups"),
     "c_stats": ("status", "report", "week"),
     "c_help": ("guide", "help", "language", "feedback", "paysupport"),
+    "c_fun": ("chat", "reset", "exit", "quiz", "score", "kurs"),
 }
 SECTION_OF = {action: section for section, actions in SECTIONS.items() for action in actions}
 
@@ -21,6 +22,7 @@ MENU_LABELS = {
     "c_premium": ('💎 Premium xizmatlar', '💎 Премиум-функции', '💎 Premium features'),
     "c_stats": ('📊 Statistika', '📊 Статистика', '📊 Statistics'),
     "c_help": ('⚙️ Til va yordam', '⚙️ Язык и помощь', '⚙️ Language and help'),
+    "c_fun": ('🎮 Qiziqarli', '🎮 Развлечения', '🎮 Fun'),
     "back": ('⬅️ Bosh menyu', '⬅️ В главное меню', '⬅️ Main menu'),
     "setup": ('🧭 Savollar orqali kiritish', '🧭 Заполнить по вопросам', '🧭 Fill in by questions'),
     "info": ("📝 Ma'lumot yozish", '📝 Написать информацию', '📝 Write information'),
@@ -39,6 +41,12 @@ MENU_LABELS = {
     "language": ('🌐 Tilni almashtirish', '🌐 Сменить язык', '🌐 Change language'),
     "paysupport": ("💳 To'lov muammosi", '💳 Проблема с оплатой', '💳 Payment problem'),
     "help": ('❓ Qisqa yordam', '❓ Краткая помощь', '❓ Quick help'),
+    "chat": ('💬 AI suhbat', '💬 AI-чат', '💬 AI chat'),
+    "reset": ('🧹 Suhbatni tozalash', '🧹 Очистить чат', '🧹 Clear chat'),
+    "exit": ('🚪 Suhbatdan chiqish', '🚪 Выйти из чата', '🚪 Exit chat'),
+    "quiz": ('🧠 Kunlik savol', '🧠 Вопрос дня', '🧠 Question of the day'),
+    "score": ('🏆 Mening ballarim', '🏆 Мои баллы', '🏆 My points'),
+    "kurs": ('💱 Valyuta kursi', '💱 Курс валют', '💱 Exchange rates'),
 }
 # labels of earlier keyboards: a keyboard already on someone's phone keeps working
 PREVIOUS_LABELS = {"🧪 Sinab ko'rish": 'test', '🧪 Проверить': 'test', '🧪 Try it': 'test', '⏸ Pauza': 'pause', '⏸ Пауза': 'pause', '⏸ Pause': 'pause', '🗓 Haftalik': 'week', '🗓 За неделю': 'week', '🗓 Weekly': 'week', '📚 Bilimlar': 'c_data', '📚 База знаний': 'c_data', '📚 Knowledge': 'c_data', '🤖 Javob berish': 'c_reply', '🤖 Ответы': 'c_reply', '🤖 Replies': 'c_reply', '💎 Imkoniyatlar': 'c_premium', '💎 Возможности': 'c_premium', '💎 Extras': 'c_premium', '📊 Natijalar': 'c_stats', '📊 Результаты': 'c_stats', '📊 Results': 'c_stats', '⚙️ Sozlama va yordam': 'c_help', '⚙️ Настройки и помощь': 'c_help', '⚙️ Settings and help': 'c_help', '⬅️ Asosiy menyu': 'back', '⬅️ Главное меню': 'back', "🧭 Ma'lumot ustasi": 'setup', '🧭 Мастер данных': 'setup', '🧭 Setup wizard': 'setup', "📝 Ma'lumotlar": 'info', '📝 Информация': 'info', '📝 Information': 'info', '⚙️ Rejim': 'mode', '⚙️ Режим': 'mode', '⚙️ Mode': 'mode', '📊 Holat': 'status', '📊 Статус': 'status', '📊 Status': 'status', '📈 Hisobot': 'report', '📈 Отчёт': 'report', '📈 Report': 'report', '⭐ Premium': 'premium', '⭐ Премиум': 'premium', '❔ Tayyor savollar': 'faq', '❔ Частые вопросы': 'faq', '❔ FAQ': 'faq', '⚡ Tayyor javoblar': 'quick', '⚡ Быстрые ответы': 'quick', '⚡ Quick replies': 'quick', '⏰ Ish vaqti': 'hours', '⏰ Рабочие часы': 'hours', '⏰ Work hours': 'hours', '🎨 Uslub': 'style', '🎨 Стиль': 'style', '🎨 Style': 'style', '👤 Profil': 'profile', '👤 Профиль': 'profile', '👤 Profile': 'profile', '👥 Guruhlar': 'groups', '👥 Группы': 'groups', '👥 Groups': 'groups', '💬 Fikr bildirish': 'feedback', '💬 Отзыв': 'feedback', '💬 Feedback': 'feedback', '🌐 Til': 'language', '🌐 Язык': 'language', '🌐 Language': 'language', "💳 To'lov yordami": 'paysupport', '💳 Вопрос по оплате': 'paysupport', '💳 Payment help': 'paysupport', '❓ Yordam': 'help', '❓ Помощь': 'help', '❓ Help': 'help'}

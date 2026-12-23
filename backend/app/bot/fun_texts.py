@@ -2,6 +2,7 @@
 
 FUN_TEXTS: dict[str, dict[str, str]] = {
     "uz": {
+        "sec_c_fun": "🎮 Qiziqarli: AI suhbat, kunlik savol va valyuta kursi.",
         "chat_on": "💬 AI suhbat yoqildi. Savolingizni yozing.\nChiqish: /exit · Tarixni tozalash: /reset\n\nDiqqat: yozgan xabarlaringiz javob tayyorlash uchun AI xizmatiga yuboriladi. Tarix 24 soatdan keyin o'chadi.",
         "chat_off": "💬 AI suhbat yopildi. Qayta ochish: /chat",
         "chat_reset": "🧹 Suhbat tarixi tozalandi.",
@@ -18,6 +19,7 @@ FUN_TEXTS: dict[str, dict[str, str]] = {
         "kurs_fail": "Kursni hozir olib bo'lmadi. Keyinroq urinib ko'ring.",
     },
     "ru": {
+        "sec_c_fun": "🎮 Развлечения: AI-чат, вопрос дня и курс валют.",
         "chat_on": "💬 AI-чат включён. Напишите ваш вопрос.\nВыход: /exit · Очистить историю: /reset\n\nВнимание: тексты ваших сообщений отправляются AI-сервису для ответа. История удаляется через 24 часа.",
         "chat_off": "💬 AI-чат выключен. Снова открыть: /chat",
         "chat_reset": "🧹 История чата очищена.",
@@ -34,6 +36,7 @@ FUN_TEXTS: dict[str, dict[str, str]] = {
         "kurs_fail": "Не удалось получить курс. Попробуйте позже.",
     },
     "en": {
+        "sec_c_fun": "🎮 Fun: AI chat, question of the day and exchange rates.",
         "chat_on": "💬 AI chat is on. Write your question.\nExit: /exit · Clear history: /reset\n\nNote: the text you write is sent to an AI service to answer. History is forgotten after 24 hours.",
         "chat_off": "💬 AI chat is off. Open it again with /chat",
         "chat_reset": "🧹 Chat history cleared.",

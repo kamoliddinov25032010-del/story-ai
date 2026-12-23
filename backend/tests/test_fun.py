@@ -152,3 +152,24 @@ def test_kurs_shows_codes_and_handles_failure(tmp_path):
         assert (await bot.on_text(user, "/kurs"))[0].text == t("uz", "kurs_fail")
 
     asyncio.run(go())
+
+
+def test_fun_buttons_open_the_features(tmp_path):
+    from app.bot.texts import MENU, menu_action
+
+    async def go():
+        bot, user_of = make_bot(tmp_path, ["hi"])
+        user = await user_of()
+        # every new keyboard label maps to its action, in all languages
+        for lang in ("uz", "ru", "en"):
+            for action in ("chat", "reset", "exit", "quiz", "score", "kurs", "c_fun"):
+                assert menu_action(MENU[lang][action]) == action
+        out = (await bot.on_text(user, MENU["uz"]["chat"]))[0]
+        assert out.text == t("uz", "chat_on") and out.section == "c_fun"
+        assert texts(await bot.on_text(user, MENU["uz"]["exit"]))[0] == t("uz", "chat_off")
+        [quiz] = await bot.on_text(user, MENU["uz"]["quiz"])
+        assert quiz.buttons and quiz.buttons[0][0][1].startswith("qz:")
+        [section] = await bot.on_text(user, MENU["uz"]["c_fun"])
+        assert section.text == t("uz", "sec_c_fun")
+
+    asyncio.run(go())
