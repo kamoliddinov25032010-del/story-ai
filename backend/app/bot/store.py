@@ -43,6 +43,8 @@ class Owner:
     answered: int = 0
     unanswered: list[str] = field(default_factory=list)
     report_sent: str = ""
+    days: dict[str, int] = field(default_factory=dict)  # answers per past day, for the weekly view
+    paused_until: float = 0  # unix time
     setup_step: int = -1  # -1 = not in the setup wizard; otherwise the question index
     setup_answers: list[str] = field(default_factory=list)
 

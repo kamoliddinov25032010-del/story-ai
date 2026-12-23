@@ -57,6 +57,8 @@ class PremiumFeatures:
         """Start a fresh set of counters when the local day changes."""
         today = f"{self.local_now():%Y-%m-%d}"
         if owner.stats_day != today:
+            if owner.stats_day:
+                owner.days = dict(sorted({**owner.days, owner.stats_day: owner.answered}.items())[-7:])
             owner.stats_day, owner.answered, owner.unanswered = today, 0, []
         return today
 

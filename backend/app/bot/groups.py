@@ -69,7 +69,7 @@ class GroupFeatures:
             return []
         owner = self.store.owner(group.owner_id)
         user = await self.services.users.get_by_telegram_id(group.owner_id)
-        if owner.mode == "off" or user is None or user.is_banned or not await self.is_premium(user):
+        if owner.mode == "off" or self.is_paused(owner) or user is None or user.is_banned or not await self.is_premium(user):
             return []
         if owner.reply_when and owner.work_start >= 0:
             if in_work_hours(owner, self.local_now()) != (owner.reply_when == "inside"):

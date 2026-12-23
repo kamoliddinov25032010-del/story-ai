@@ -13,6 +13,7 @@ from typing import Callable
 
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
 from app.bot.groups import GroupFeatures
+from app.bot.more import MoreFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
                              quick_answer)
 from app.bot.store import AssistantStore, Draft, Owner
@@ -52,13 +53,15 @@ class Out:
     admin: bool = False  # show the admin button on the main keyboard
     reply_to: int = 0  # message answered in a group
     section: str = ""  # which layer of the keyboard to show, "" = categories
+    broadcast: tuple = ()  # (chat ids, text); `text` then reports {sent}/{total}
 
 
-class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
+class Assistant(MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.now = now
+        self._broadcast: dict[int, str] = {}  # admin's text waiting for confirmation
         self._section: dict[int, str] = {}  # the keyboard layer each owner is in
         self.bot_username = ""  # set at startup, for the add-to-group link
         self._pending: dict[int, tuple[str, str]] = {}  # value a button asked the owner to type
@@ -140,6 +143,12 @@ class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
             return self.admin_panel(tg, lang)
         if action in PREMIUM_PANELS and not arg:
             return await self.panel(user, action)
+        if action == "test":
+            return self._ask(tg, lang, "test", t(lang, "ask_test"))
+        if action == "pause":
+            return self.pause_panel(tg, lang)
+        if action == "week":
+            return [Out(tg, self.week_text(tg, lang))]
         if action in ADMIN_COMMANDS:
             if tg not in self.settings.admin_telegram_ids:
                 return [Out(tg, t(lang, "help"), menu=lang)]  # admin commands stay hidden from others
@@ -165,7 +174,8 @@ class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
         if action == "info":
             self._waiting_info.add(tg)
             current = t(lang, "info_current", info=owner.info[:3000]) if owner.info else ""
-            return [Out(tg, t(lang, "ask_info") + current)]
+            clear = [[(t(lang, "b_clear_info"), "ci:ask")]] if owner.info else []
+            return [Out(tg, t(lang, "ask_info") + current, buttons=clear)]
         if action == "mode":
             return [self._mode_menu(tg, lang, owner)]
         if action == "status":
@@ -280,7 +290,7 @@ class Assistant(ButtonUI, GroupFeatures, PremiumFeatures):
             return []
         if not text or owner.mode == "off" or not (owner.info or owner.quick) or not owner.can_reply:
             return []
-        if self._paused.get(key, 0) > self._clock():
+        if self.is_paused(owner) or self._paused.get(key, 0) > self._clock():
             return []
         self._seen[key] = self._clock()
 

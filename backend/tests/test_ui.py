@@ -2,7 +2,7 @@ import asyncio
 
 from app.bot.texts import MENU, t
 from app.bot.ui_texts import ADMIN_LABEL, SECTIONS
-from tests.test_assistant import OWNER, YES, setup, used
+from tests.test_assistant import OWNER, YES, ask, setup, used
 from tests.test_extras import ADMIN, CUSTOMER, make, user_of
 from tests.test_premium import premium_setup
 
@@ -93,5 +93,44 @@ def test_keyboard_has_two_layers(tmp_path):
             assert not inner.menu or inner.section == section  # stays in the same layer
         assert (await bot.on_text(user, MENU["uz"]["back"]))[0].section == ""
         assert set(MENU["uz"]) == set(SECTIONS) | {"back"} | {a for actions in SECTIONS.values() for a in actions}
+
+    asyncio.run(go())
+
+
+def test_try_pause_and_week(tmp_path):
+    async def go():
+        bot, user = await setup(tmp_path, [YES], mode="auto")
+        await bot.on_text(user, MENU["uz"]["test"])
+        [out] = await bot.on_text(user, "narxi qancha?")
+        assert out.chat_id == OWNER and "400 000" in out.text and await used(bot, user) == 1
+        await bot.on_button(user, "pz:1")
+        assert await ask(bot) == []
+        await bot.on_button(user, "pz:0")
+        assert not bot.is_paused(bot.store.owner(OWNER))
+        assert "7" in (await bot.on_text(user, MENU["uz"]["week"]))[0].text
+        await bot.on_button(user, "ci:ask")
+        assert bot.store.owner(OWNER).info
+        await bot.on_button(user, "ci:yes")
+        assert not bot.store.owner(OWNER).info
+
+    asyncio.run(go())
+
+
+def test_broadcast_needs_admin_and_one_confirmation(tmp_path):
+    async def go():
+        bot = make(tmp_path)
+        customer, admin = await user_of(bot, CUSTOMER), await user_of(bot, ADMIN)
+        bot.store.owner(CUSTOMER)
+        assert not (await bot.on_button(customer, "a:broadcast"))[0].broadcast
+        await bot.on_button(admin, "a:broadcast")
+        await bot.on_text(admin, "Yangilik")
+        [out] = await bot.on_button(admin, "a:send")
+        assert CUSTOMER in out.broadcast[0] and out.broadcast[1] == "📣 Yangilik"
+        assert not (await bot.on_button(admin, "a:send"))[0].broadcast
+        await bot.on_button(admin, f"a:msg:{CUSTOMER}")
+        [message] = await bot.on_text(admin, "Salom")
+        assert message.broadcast[0] == [CUSTOMER]
+        for data in ("a:premium", "a:banned", "a:feedbacks"):
+            assert (await bot.on_button(admin, data))[0].buttons
 
     asyncio.run(go())

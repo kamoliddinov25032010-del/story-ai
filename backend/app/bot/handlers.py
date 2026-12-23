@@ -1,6 +1,7 @@
 """Thin aiogram 3 layer: Telegram updates in, `Assistant` results out."""
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from aiogram import Bot, F, Router
@@ -63,8 +64,28 @@ async def _edit_profile(bot: Bot, out: Out) -> bool:
     return True
 
 
+async def _broadcast(bot: Bot, chat_ids: list[int], text: str) -> int:
+    sent = 0
+    for chat_id in chat_ids:
+        for _ in range(2):
+            try:
+                await bot.send_message(chat_id, text[:4000])
+                sent += 1
+                break
+            except Exception as error:
+                wait = getattr(error, "retry_after", None)  # Telegram asks to slow down
+                if not wait:  # blocked the bot, deleted account, ...
+                    break
+                await asyncio.sleep(wait)
+        await asyncio.sleep(0.05)  # stay under Telegram's bulk limit
+    return sent
+
+
 async def send(bot: Bot, outs: list[Out]) -> None:
     for out in outs:
+        if out.broadcast:
+            chat_ids, body = out.broadcast
+            out.text = out.text.format(sent=await _broadcast(bot, chat_ids, body), total=len(chat_ids))
         if out.profile:
             if not await _edit_profile(bot, out):
                 out.text = out.fail
@@ -150,14 +171,14 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
 
 
 # screens that open one from another: the next one takes the place of the previous message
-PANEL_PREFIXES = {"p", "bt", "hours", "qa", "qd", "g", "a"}
+PANEL_PREFIXES = {"p", "bt", "hours", "qa", "qd", "g", "a", "pz", "ci"}
 
 
 async def _replace_panel(callback: CallbackQuery, data: str, outs: list[Out]) -> bool:
     if data.partition(":")[0] not in PANEL_PREFIXES or len(outs) != 1 or callback.message is None:
         return False
     out = outs[0]
-    if not out.buttons or out.menu or out.profile or out.chat_id != callback.from_user.id:
+    if not out.buttons or out.menu or out.profile or out.broadcast or out.chat_id != callback.from_user.id:
         return False
     try:
         await callback.message.edit_text(out.text[:4000], reply_markup=_markup(out))

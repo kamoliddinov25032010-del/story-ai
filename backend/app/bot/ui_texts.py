@@ -3,16 +3,19 @@ from __future__ import annotations
 
 # The keyboard has two layers: categories first, then the buttons of the chosen one.
 SECTIONS: dict[str, tuple[str, ...]] = {
-    "c_data": ("setup", "info", "faq", "quick"),
-    "c_reply": ("mode", "style", "hours"),
+    "c_data": ("setup", "info", "test", "faq", "quick"),
+    "c_reply": ("mode", "pause", "style", "hours"),
     "c_premium": ("premium", "profile", "groups"),
-    "c_stats": ("status", "report"),
+    "c_stats": ("status", "report", "week"),
     "c_help": ("guide", "help", "language", "feedback", "paysupport"),
 }
 SECTION_OF = {action: section for section, actions in SECTIONS.items() for action in actions}
 
 # action -> label
 MENU_LABELS = {
+    "test": ("🧪 Sinab ko'rish", "🧪 Проверить", "🧪 Try it"),
+    "pause": ("⏸ Pauza", "⏸ Пауза", "⏸ Pause"),
+    "week": ("🗓 Haftalik", "🗓 За неделю", "🗓 Weekly"),
     "c_data": ("📚 Bilimlar", "📚 База знаний", "📚 Knowledge"),
     "c_reply": ("🤖 Javob berish", "🤖 Ответы", "🤖 Replies"),
     "c_premium": ("💎 Imkoniyatlar", "💎 Возможности", "💎 Extras"),
@@ -41,6 +44,30 @@ ADMIN_LABEL = {"uz": "🛠 Admin panel", "ru": "🛠 Админ-панель", "
 
 # key -> (uz, ru, en)
 ROWS = {
+    "ask_test": ("Mijoz kabi savol yozing. Javobni faqat siz ko'rasiz (1 ta limit sarflanadi).", "Напишите вопрос как клиент. Ответ увидите только вы (расходует 1 из лимита).", "Ask as a customer would. Only you see the answer (uses 1 of your limit)."),
+    "test_reply": ("🧪 Bot shunday javob beradi:\n\n{reply}", "🧪 Бот ответит так:\n\n{reply}", "🧪 The bot would answer:\n\n{reply}"),
+    "test_unknown": ("🧪 Bot bu savolga javob bilmaydi va uni sizga yuboradi. 📝 Ma'lumotlarga qo'shing.", "🧪 Бот не знает ответа и передаст вопрос вам. Дополните 📝 Информацию.", "🧪 The bot does not know this and would forward it to you. Add it to 📝 Information."),
+    "test_no_info": ("Avval 📝 Ma'lumotlarni kiriting.", "Сначала заполните 📝 Информацию.", "Fill in 📝 Information first."),
+    "b_try_again": ("🔁 Yana savol", "🔁 Ещё вопрос", "🔁 Another question"),
+    "pause_off": ("▶️ Bot ishlayapti. Qancha vaqtga to'xtatay?", "▶️ Бот работает. На сколько остановить?", "▶️ The bot is active. Pause for how long?"),
+    "pause_on": ("⏸ Bot {until} gacha javob bermaydi.", "⏸ Бот молчит до {until}.", "⏸ The bot is paused until {until}."),
+    "b_1h": ("1 soat", "1 час", "1 hour"), "b_3h": ("3 soat", "3 часа", "3 hours"),
+    "b_today": ("Bugun oxirigacha", "До конца дня", "Rest of today"), "b_resume": ("▶️ Davom ettirish", "▶️ Продолжить", "▶️ Resume"),
+    "week": ("🗓 Oxirgi 7 kundagi javoblar:\n\n{rows}\n\nJami: {total}", "🗓 Ответы за 7 дней:\n\n{rows}\n\nВсего: {total}", "🗓 Replies in the last 7 days:\n\n{rows}\n\nTotal: {total}"),
+    "b_clear_info": ("🗑 Ma'lumotni o'chirish", "🗑 Удалить информацию", "🗑 Delete information"),
+    "confirm_clear": ("Ma'lumot butunlay o'chirilsinmi?", "Удалить информацию полностью?", "Delete all your information?"),
+    "b_yes_delete": ("Ha, o'chirilsin", "Да, удалить", "Yes, delete"),
+    "cleared": ("🗑 Ma'lumot o'chirildi.", "🗑 Информация удалена.", "🗑 Information deleted."),
+    "b_broadcast": ("📣 Hammaga xabar", "📣 Рассылка", "📣 Broadcast"), "b_premium_list": ("⭐ Premiumlar", "⭐ Премиум-список", "⭐ Premium users"),
+    "b_banned_list": ("🚫 Bloklanganlar", "🚫 Заблокированные", "🚫 Banned"), "b_message": ("✉️ Xabar yozish", "✉️ Написать", "✉️ Message"),
+    "b_send_all": ("✅ Yuborish", "✅ Отправить", "✅ Send"),
+    "ask_broadcast": ("Hammaga yuboriladigan matnni yozing ({limit} belgigacha):", "Напишите текст рассылки (до {limit} символов):", "Write the broadcast text (up to {limit} characters):"),
+    "confirm_broadcast": ("{count} kishiga yuborilsinmi?\n\n{body}", "Отправить {count} людям?\n\n{body}", "Send to {count} people?\n\n{body}"),
+    "ask_message": ("{id} ga yuboriladigan xabarni yozing:", "Напишите сообщение для {id}:", "Write the message for {id}:"),
+    "sent_count": ("✅ Yuborildi: {sent}/{total}", "✅ Отправлено: {sent}/{total}", "✅ Sent: {sent}/{total}"),
+    "from_admin": ("✉️ Administratordan:\n\n{body}", "✉️ От администратора:\n\n{body}", "✉️ From the administrator:\n\n{body}"),
+    "list_premium": ("⭐ Premium foydalanuvchilar: {count}", "⭐ Премиум-пользователи: {count}", "⭐ Premium users: {count}"),
+    "list_banned": ("🚫 Bloklanganlar: {count}", "🚫 Заблокированные: {count}", "🚫 Banned: {count}"),
     "sec_c_data": ("📚 Bilimlar: bot nimani bilishini shu yerda kiritasiz.", "📚 База знаний: что должен знать бот.", "📚 Knowledge: what the bot should know."),
     "sec_c_reply": ("🤖 Javob berish: rejim, uslub va vaqt.", "🤖 Ответы: режим, стиль и часы.", "🤖 Replies: mode, style and hours."),
     "sec_c_premium": ("💎 Imkoniyatlar: Premium, profil va guruhlar.", "💎 Возможности: Премиум, профиль и группы.", "💎 Extras: Premium, profile and groups."),

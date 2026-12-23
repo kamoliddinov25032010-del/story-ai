@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timezone
 
+from app.bot.more import BROADCAST_MAX
 from app.bot.premium import BIO_MAX, KEY_MAX, QUICK_MAX
 from app.bot.texts import t
 from app.bot.ui_texts import ADMIN_LABEL  # noqa: F401  (re-exported)
@@ -26,6 +27,7 @@ class ButtonUI:
         self._waiting_feedback.discard(tg)
         self._waiting_faq.pop(tg, None)
         self._pending.pop(tg, None)
+        self._broadcast.pop(tg, None)
         self.store.owner(tg).setup_step = -1
 
     def _ask(self, tg: int, lang: str, kind: str, prompt: str, extra: list | None = None, data: str = "") -> list:
@@ -83,6 +85,17 @@ class ButtonUI:
         kind, data = self._pending.pop(tg)
         if kind == "admin_id":
             return await self.admin_card(tg, lang, text)
+        if kind in ("broadcast", "message"):
+            if tg not in self.settings.admin_telegram_ids:
+                return [Out(tg, t(lang, "expired"))]
+            body = text[:BROADCAST_MAX]
+            if kind == "message":
+                return [Out(tg, t(lang, "sent_count", sent="{sent}", total="{total}"), broadcast=([int(data)], t(lang, "from_admin", body=body)))]
+            self._broadcast[tg] = body
+            return [Out(tg, t(lang, "confirm_broadcast", count=len(await self.recipients()), body=body), buttons=[
+                [(t(lang, "b_send_all"), "a:send"), (t(lang, "b_cancel"), "x:")]])]
+        if kind == "test":
+            return await self.try_reply(user, text)
         if not await self.is_premium(user):
             return self._buy(tg, lang)
         if kind == "quick_key":
@@ -117,6 +130,18 @@ class ButtonUI:
             return await self._setup_answer(user, owner, "-") if owner.setup_step >= 0 else [Out(tg, t(lang, "expired"))]
         if prefix == "a":
             return await self.admin_button(user, value)
+        if prefix == "try":
+            return self._ask(tg, lang, "test", t(lang, "ask_test"))
+        if prefix == "pz":
+            return self.set_pause(tg, lang, value)
+        if prefix == "ci":
+            owner = self.store.owner(tg)
+            if value == "yes":
+                self.reset_waiting(tg)
+                owner.info = ""
+                return [Out(tg, t(lang, "cleared"), menu=lang)]
+            return [Out(tg, t(lang, "confirm_clear"), buttons=[
+                [(t(lang, "b_yes_delete"), "ci:yes"), (t(lang, "b_cancel"), "x:")]])]
         if prefix not in ("p", "bt", "hours", "qa", "qd", "g"):
             return None
         if not await self.is_premium(user):
@@ -160,7 +185,9 @@ class ButtonUI:
         b = lambda key, data: (t(lang, key), data)
         return [Out(tg, t(lang, "admin_panel"), buttons=[
             [b("b_stats", "a:stats"), b("b_users", "a:users")],
-            [b("b_feedbacks", "a:feedbacks"), b("b_payments", "a:payments")], [b("b_find", "a:find")]])]
+            [b("b_premium_list", "a:premium"), b("b_banned_list", "a:banned")],
+            [b("b_feedbacks", "a:feedbacks"), b("b_payments", "a:payments")],
+            [b("b_broadcast", "a:broadcast"), b("b_find", "a:find")]])]
 
     async def admin_card(self, tg: int, lang: str, raw: str) -> list:
         from app.bot.assistant import Out
@@ -179,7 +206,8 @@ class ButtonUI:
         return [Out(tg, t(lang, "user_card", id=target, name=record.first_name or "?", plan=plan, until=until,
                           banned=t(lang, "yes" if record.is_banned else "no")), buttons=[
             [b("b_grant30", f"a:grant:{target}:30"), b("b_grant90", f"a:grant:{target}:90")],
-            [b("b_revoke", f"a:revoke:{target}"), b(*ban)], [b("b_back", "a:users")]])]
+            [b("b_revoke", f"a:revoke:{target}"), b(*ban)], [b("b_message", f"a:msg:{target}")],
+            [b("b_back", "a:users")]])]
 
     async def admin_button(self, user: UserRecord, value: str) -> list:
         from app.bot.assistant import Out
@@ -188,8 +216,19 @@ class ButtonUI:
         if tg not in self.settings.admin_telegram_ids:  # checked on every press, not only on opening
             return [Out(tg, t(lang, "expired"))]
         action, _, rest = value.partition(":")
+        draft = self._broadcast.pop(tg, None)
         self.reset_waiting(tg)
         back = [[(t(lang, "b_back"), "a:panel")]]
+        if action == "send":
+            if draft is None:  # already sent or cancelled: a second press must not repeat it
+                return [Out(tg, t(lang, "expired"))]
+            return [Out(tg, t(lang, "sent_count", sent="{sent}", total="{total}"), broadcast=(await self.recipients(), "📣 " + draft))]
+        if action == "broadcast":
+            return self._ask(tg, lang, "broadcast", t(lang, "ask_broadcast", limit=BROADCAST_MAX))
+        if action in ("premium", "banned"):
+            return await self.admin_list(tg, lang, action)
+        if action == "msg" and rest.isdecimal():
+            return self._ask(tg, lang, "message", t(lang, "ask_message", id=rest), data=rest)
         if action == "panel":
             return self.admin_panel(tg, lang)
         if action == "find":
@@ -206,6 +245,9 @@ class ButtonUI:
         if action in ("stats", "feedbacks", "payments"):
             outs = await self._admin(user, action, "")
             outs[0].buttons = back
+            if action == "feedbacks":  # answer the authors of the latest feedback
+                authors = {f["telegram_id"]: f["name"] for f in self.store.feedback[-10:]}
+                outs[0].buttons = [[("↩️ " + (name or str(i))[:40], f"a:msg:{i}")] for i, name in authors.items()] + back
             return outs
         if action in ("grant", "revoke", "ban", "unban"):
             target = rest.split(":")[0]
