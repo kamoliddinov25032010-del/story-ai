@@ -1,4 +1,4 @@
-# Only what the Telegram bot needs (python -m app.bot.run). The API needs requirements.txt.
+# Everything the Telegram bot needs (python -m app.bot.run).
 pydantic>=2.7
 httpx>=0.27
 aiogram>=3.22,<4.0
