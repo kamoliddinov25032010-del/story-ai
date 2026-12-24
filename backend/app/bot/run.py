@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 from pathlib import Path
 
@@ -19,6 +20,8 @@ from app.bot.store import AssistantStore
 from app.bot.handlers import groups, router, send
 from app.config import Settings, load_dotenv
 from app.container import build_services
+from app.miniapp.api import MiniApi
+from app.miniapp.server import start as start_miniapp
 
 COMMANDS = [("start", "Menu")]  # everything else is on the keyboard buttons
 
@@ -62,6 +65,11 @@ async def main() -> None:
     await bot.delete_webhook()  # polling does not work while a webhook is set
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+    miniapp_port = os.environ.get("MINIAPP_PORT", "")
+    if miniapp_port.isdecimal():  # the Mini App runs next to the bot and shares its store
+        prices = {"start": 75, "plus": settings.premium_stars, "business": 400}
+        start_miniapp(MiniApi(store, prices), settings.telegram_bot_token,
+                      host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))
     # Railway stops a container with SIGTERM: cancel this coroutine so the finally block below saves the data
     loop, main_task = asyncio.get_running_loop(), asyncio.current_task()

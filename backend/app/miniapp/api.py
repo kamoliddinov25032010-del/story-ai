@@ -1,0 +1,268 @@
+"""JSON API behind the Mini App.
+
+Every route acts on the caller's own data only. Drafts, questions, groups and
+customers are filtered by owner id, and any other id answers 404, so one owner
+can never read or change another owner's data. The fields written here are the
+same ones the bot's handlers write.
+"""
+from __future__ import annotations
+
+import re
+import threading
+import time
+from typing import Callable
+
+from app.bot.store import AssistantStore
+
+MAX_INFO = 8000
+MAX_DRAFT = 4000
+MAX_POST = 2000
+MODES = ("off", "draft", "auto")
+GROUP_MODES = ("mention", "all", "off")
+REPLY_WHEN = ("", "inside", "outside")
+SWITCHES = ("swear", "links", "flood", "clean")
+PLANS = (("start", "Start"), ("plus", "Pro"), ("business", "Business"))
+TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _minutes(value: object) -> int:
+    match = TIME.match(value) if isinstance(value, str) else None
+    if not match:
+        raise ApiError(400, "Vaqt HH:MM ko'rinishida bo'lishi kerak")
+    return int(match.group(1)) * 60 + int(match.group(2))
+
+
+def _clock(minutes: int) -> str:
+    return "" if minutes < 0 else "{:02d}:{:02d}".format(*divmod(minutes, 60))
+
+
+def _text(body: dict, key: str, limit: int, required: bool = False) -> str:
+    value = body.get(key, "")
+    if not isinstance(value, str):
+        raise ApiError(400, f"{key} matn bo'lishi kerak")
+    value = value.strip()
+    if required and not value:
+        raise ApiError(400, "Matn bo'sh bo'lmasligi kerak")
+    if len(value) > limit:
+        raise ApiError(400, f"Matn {limit} belgidan oshmasin")
+    return value
+
+
+class MiniApi:
+    def __init__(self, store: AssistantStore, prices: dict[str, int], now: Callable[[], float] = time.time):
+        self.store = store
+        self.defaults = prices  # the bot's price defaults, used until the owner sets their own
+        self.now = now
+        self._lock = threading.Lock()
+        self._routes = [
+            ("GET", r"^/api/me$", self._me),
+            ("GET", r"^/api/inbox$", self._inbox),
+            ("POST", r"^/api/drafts/(\w+)/text$", self._draft_text),
+            ("POST", r"^/api/drafts/(\w+)/discard$", self._draft_discard),
+            ("POST", r"^/api/questions/(\w+)/dismiss$", self._question_dismiss),
+            ("GET", r"^/api/kb$", self._kb_get),
+            ("POST", r"^/api/kb$", self._kb_set),
+            ("GET", r"^/api/stats$", self._stats),
+            ("POST", r"^/api/mode$", self._mode),
+            ("GET", r"^/api/schedule$", self._schedule_get),
+            ("POST", r"^/api/schedule$", self._schedule_set),
+            ("GET", r"^/api/groups$", self._groups),
+            ("POST", r"^/api/groups/(-?\d+)/settings$", self._group_settings),
+            ("POST", r"^/api/groups/(-?\d+)/night$", self._group_night),
+            ("POST", r"^/api/groups/(-?\d+)/post$", self._group_post),
+            ("GET", r"^/api/tariffs$", self._tariffs),
+            ("GET", r"^/api/customers$", self._customers),
+        ]
+
+    def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
+        for verb, pattern, fn in self._routes:
+            match = re.match(pattern, path)
+            if verb == method and match:
+                with self._lock:
+                    try:
+                        return 200, fn(uid, body, *match.groups())
+                    except ApiError as err:
+                        return err.status, {"error": err.message}
+        return 404, {"error": "Topilmadi"}
+
+    # ------------------------------------------------------------ helpers
+    def _saved(self, payload: dict) -> dict:
+        self.store.save()
+        return payload
+
+    def _drafts_of(self, uid: int) -> list[tuple[str, object]]:
+        return [(key, d) for key, d in self.store.drafts.items() if d.owner_id == uid]
+
+    def _own_draft(self, uid: int, draft_id: str):
+        draft = self.store.drafts.get(draft_id)
+        if draft is None or draft.owner_id != uid:
+            raise ApiError(404, "Topilmadi")
+        return draft
+
+    def _own_group(self, uid: int, chat: str):
+        group = self.store.groups.get(int(chat))
+        if group is None or group.owner_id != uid:
+            raise ApiError(404, "Guruh topilmadi")
+        return group
+
+    # ------------------------------------------------------------ routes
+    def _me(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        return {"telegram_id": uid, "mode": owner.mode, "answered": owner.answered,
+                "pending": len(self._drafts_of(uid)) + len(owner.questions)}
+
+    def _inbox(self, uid: int, body: dict) -> dict:
+        drafts = [{"id": key, "chat_id": str(d.chat_id), "who": d.who, "question": d.question, "text": d.text}
+                  for key, d in self._drafts_of(uid)]
+        questions = [{"id": q.get("id", ""), "chat_id": str(q.get("chat_id", "")),
+                      "who": q.get("who", ""), "text": q.get("text", "")}
+                     for q in self.store.owner(uid).questions]
+        return {"drafts": drafts, "questions": questions}
+
+    def _draft_text(self, uid: int, body: dict, draft_id: str) -> dict:
+        draft = self._own_draft(uid, draft_id)
+        draft.text = _text(body, "text", MAX_DRAFT, required=True)
+        return self._saved({"ok": True})
+
+    def _draft_discard(self, uid: int, body: dict, draft_id: str) -> dict:
+        self._own_draft(uid, draft_id)
+        del self.store.drafts[draft_id]
+        return self._saved({"ok": True})
+
+    def _question_dismiss(self, uid: int, body: dict, question_id: str) -> dict:
+        owner = self.store.owner(uid)
+        kept = [q for q in owner.questions if q.get("id") != question_id]
+        if len(kept) == len(owner.questions):
+            raise ApiError(404, "Topilmadi")
+        owner.questions = kept
+        return self._saved({"ok": True})
+
+    def _kb_get(self, uid: int, body: dict) -> dict:
+        return {"info": self.store.owner(uid).info}
+
+    def _kb_set(self, uid: int, body: dict) -> dict:
+        self.store.owner(uid).info = _text(body, "info", MAX_INFO)
+        return self._saved({"ok": True})
+
+    def _stats(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        days = sorted(owner.days.items())[-14:]
+        return {"answered": owner.answered, "week": sum(count for _, count in days[-7:]),
+                "pending": len(self._drafts_of(uid)) + len(owner.questions),
+                "unanswered": len(owner.unanswered), "mode": owner.mode,
+                "days": [{"day": day, "count": count} for day, count in days]}
+
+    def _mode(self, uid: int, body: dict) -> dict:
+        mode = body.get("mode")
+        if mode not in MODES:
+            raise ApiError(400, "Noto'g'ri rejim")
+        self.store.owner(uid).mode = mode
+        return self._saved({"mode": mode})
+
+    def _schedule_get(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        return {"work_start": _clock(owner.work_start), "work_end": _clock(owner.work_end),
+                "reply_when": owner.reply_when}
+
+    def _schedule_set(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        reply_when = body.get("reply_when", "")
+        if reply_when not in REPLY_WHEN:
+            raise ApiError(400, "Noto'g'ri tanlov")
+        start_text, end_text = body.get("work_start", ""), body.get("work_end", "")
+        if not start_text and not end_text:
+            owner.work_start = owner.work_end = -1
+            owner.reply_when = ""
+        else:
+            start, end = _minutes(start_text), _minutes(end_text)
+            if start == end:
+                raise ApiError(400, "Boshlanish va tugash bir xil bo'lmasin")
+            owner.work_start, owner.work_end, owner.reply_when = start, end, reply_when
+        return self._saved({"work_start": _clock(owner.work_start), "work_end": _clock(owner.work_end),
+                            "reply_when": owner.reply_when})
+
+    def _groups(self, uid: int, body: dict) -> dict:
+        rows = []
+        for group in self.store.groups.values():
+            if group.owner_id != uid:
+                continue
+            rows.append({"chat_id": str(group.chat_id), "title": group.title or "Guruh", "mode": group.mode,
+                         "swear": group.swear, "links": group.links, "flood": group.flood, "clean": group.clean,
+                         "night_start": _clock(group.night_start), "night_end": _clock(group.night_end),
+                         "daily_time": _clock(group.daily_time), "daily_text": group.daily_text,
+                         "deleted": group.deleted, "muted": group.muted})
+        return {"groups": rows}
+
+    def _group_settings(self, uid: int, body: dict, chat: str) -> dict:
+        group = self._own_group(uid, chat)
+        for key in SWITCHES:
+            if key in body:
+                if not isinstance(body[key], bool):
+                    raise ApiError(400, f"{key} rost yoki yolg'on bo'lishi kerak")
+                setattr(group, key, body[key])
+        if "mode" in body:
+            if body["mode"] not in GROUP_MODES:
+                raise ApiError(400, "Noto'g'ri AI javob rejimi")
+            group.mode = body["mode"]
+        return self._saved({"ok": True})
+
+    def _group_night(self, uid: int, body: dict, chat: str) -> dict:
+        group = self._own_group(uid, chat)
+        start_text, end_text = body.get("start", ""), body.get("end", "")
+        if not start_text and not end_text:
+            group.night_start = group.night_end = -1
+        else:
+            start, end = _minutes(start_text), _minutes(end_text)
+            if start == end:
+                raise ApiError(400, "Boshlanish va tugash bir xil bo'lmasin")
+            group.night_start, group.night_end = start, end
+        return self._saved({"ok": True})
+
+    def _group_post(self, uid: int, body: dict, chat: str) -> dict:
+        group = self._own_group(uid, chat)
+        time_text = body.get("time", "")
+        if not time_text:
+            group.daily_time, group.daily_text, group.daily_sent = -1, "", ""
+        else:
+            minutes = _minutes(time_text)
+            text = _text(body, "text", MAX_POST, required=True)
+            group.daily_time, group.daily_text, group.daily_sent = minutes, text, ""
+        return self._saved({"ok": True})
+
+    def _tariffs(self, uid: int, body: dict) -> dict:
+        prices = self.store.growth.get("prices", {})
+        plans = [{"id": pid, "name": name, "price": int(prices.get(pid) or self.defaults[pid])}
+                 for pid, name in PLANS]
+        return {"plans": plans}
+
+    def _customers(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        now = self.now()
+        people: dict[str, dict] = {}
+
+        def touch(chat_id: object, who: str, text: str) -> None:
+            if chat_id in (None, ""):
+                return
+            key = str(chat_id)
+            row = people.setdefault(key, {"chat_id": key, "name": "", "messages": 0, "last": ""})
+            row["messages"] += 1
+            if who and not row["name"]:
+                row["name"] = who
+            if text:
+                row["last"] = text[:200]
+
+        for _, draft in self._drafts_of(uid):
+            touch(draft.chat_id, draft.who, draft.question or draft.text)
+        for question in owner.questions:
+            touch(question.get("chat_id"), question.get("who", ""), question.get("text", ""))
+        for row in people.values():
+            row["muted"] = owner.muted_chats.get(row["chat_id"], 0) > now
+        rows = sorted(people.values(), key=lambda row: -row["messages"])[:100]
+        return {"customers": rows}

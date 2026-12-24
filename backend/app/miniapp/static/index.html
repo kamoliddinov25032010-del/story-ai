@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Story AI</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <span class="logo">Story AI</span>
+    <span class="dot" id="status" title="Ulanish"></span>
+  </header>
+  <main id="view" class="view"><div class="loading">Yuklanmoqda</div></main>
+  <nav class="tabs" id="tabs">
+    <button data-tab="inbox" class="active">Inbox</button>
+    <button data-tab="kb">Bilim bazasi</button>
+    <button data-tab="stats">Statistika</button>
+    <button data-tab="schedule">Jadval</button>
+    <button data-tab="groups">Guruhlar</button>
+    <button data-tab="post">Post</button>
+    <button data-tab="tariffs">Tariflar</button>
+    <button data-tab="customers">Mijozlar</button>
+  </nav>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

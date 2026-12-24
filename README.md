@@ -26,5 +26,12 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Mijoz xabarlari tanlangan AI xizmatiga yuboriladi. Javobda egasi matnida yo'q narx, telefon yoki vaqt bo'lsa, javob yuborilmaydi va egasiga uzatiladi.
 - Ma'lumot bitta fayl (`DATA_FILE`) da saqlanadi: bitta replica ishlating.
 
+## Mini App (qora-oq boshqaruv paneli)
+Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guruhlar, kunlik post, tariflar va mijozlar. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi.
+- Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Serverni HTTPS domen orqali tashqariga chiqaring.
+- @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.
+- Har bir so'rov Telegram initData imzosi bilan tekshiriladi. Boshqa eganing ma'lumotiga kirish 404 qaytaradi.
+- Mini App'da javob loyihasini saqlash, rad etish, savolni yopish, bilim bazasi, ish vaqti, rejim, guruh sozlamalari va kunlik post ishlaydi. Yuborish va tarif sotib olish botda qoladi.
+
 ## Testlar
 `cd backend && pip install -r requirements-dev.txt && pytest`
