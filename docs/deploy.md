@@ -1,21 +1,12 @@
-# Deploying (Railway + Supabase)
+# Deploy (Railway)
 
-These steps are untested: no deployment has been performed or verified.
+Repozitoriyaning ildizidagi `Dockerfile` botni quradi va ishga tushiradi (`python -m app.bot.run`).
 
-## 1. Supabase
-1. Create a project. In the SQL editor run, in order: `0001_init.sql`, `0002_consume_usage.sql`, `0003_storage.sql`, `0004_admin_stats.sql`. Fix any error before continuing.
-2. Copy the project URL and the **service_role** key (server side only, never in the frontend).
+1. Railway'da loyihani GitHub repozitoriyasiga ulang. Root Directory bo'sh qolsin.
+2. Variables bo'limiga `.env.example` dagi o'zgaruvchilarni kiriting. `TELEGRAM_BOT_TOKEN` va `APP_ENV=production` majburiy.
+3. Servisga Volume ulang, mount path: `/app/data`. `DATA_FILE=/app/data/store.json` qiling. Sozlamalar, Premium va to'lovlar shu yerda saqlanadi.
+4. Bitta replica ishlating: Telegram bitta polling iste'molchisini qabul qiladi.
+5. Qayta ishga tushirishda bot SIGTERM oladi va ma'lumotni saqlaydi.
 
-## 2. Telegram
-Create the bot with @BotFather and copy the token.
-
-## 3. Railway (root directory `backend/`)
-The Docker image starts the bot by default. Run exactly ONE instance. Set the variables from `.env.example`.
-Without Supabase, attach a volume at `/app/data`, otherwise data is lost on every deploy (if saving fails with a permission error on the volume, set `RAILWAY_RUN_UID=0`).
-
-The API is only needed for a future Mini App: add a second service with start command
-`sh -c "uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT"`, health check `/health`, plus `SESSION_SECRET`, `ALLOWED_ORIGINS` and Supabase.
-
-## 4. Before real users
-- Run `pytest -rs` with all requirements installed.
-- Try every bot section once with real keys.
+Mahalliy ishga tushirish: `cd backend && pip install -r requirements-bot.txt && python -m app.bot.run`.
+Testlar: `cd backend && pip install -r requirements-dev.txt && pytest`.

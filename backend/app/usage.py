@@ -8,8 +8,7 @@ Rules enforced here, always on the server:
   * Consumption is recorded as -1. A refund removes that exact consumption
     record, so it stays correct even when it happens after the period changed.
 
-Limits below mirror the seed rows in 0001_init.sql. They are starting values,
-not market-tested numbers. Keep both in sync until limits are loaded from the DB.
+Limits are starting values, not market-tested numbers.
 """
 from __future__ import annotations
 
@@ -29,31 +28,11 @@ class Limit:
 
 
 DEFAULT_LIMITS: dict[str, dict[str, Limit]] = {
-    "free": {
-        "chat": Limit("day", 5),
-        "ideas": Limit("day", 5), "text": Limit("day", 10), "image": Limit("day", 3),
-        "video_search": Limit("day", 10), "reply": Limit("day", 30), "reel": Limit("day", 0),
-    },
-    "pro": {
-        "chat": Limit("day", 50),
-        "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
-        "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
-    },
-    "start": {
-        "chat": Limit("day", 20),
-        "ideas": Limit("day", 15), "text": Limit("day", 30), "image": Limit("day", 8),
-        "video_search": Limit("day", 25), "reply": Limit("day", 150), "reel": Limit("day", 3),
-    },
-    "plus": {
-        "chat": Limit("day", 50),
-        "ideas": Limit("day", 30), "text": Limit("day", 80), "image": Limit("day", 20),
-        "video_search": Limit("day", 60), "reply": Limit("day", 500), "reel": Limit("day", 10),
-    },
-    "business": {
-        "chat": Limit("day", 150),
-        "ideas": Limit("day", 100), "text": Limit("day", 300), "image": Limit("day", 80),
-        "video_search": Limit("day", 200), "reply": Limit("day", 2000), "reel": Limit("day", 40),
-    },
+    "free": {"chat": Limit("day", 5), "reply": Limit("day", 30)},
+    "pro": {"chat": Limit("day", 50), "reply": Limit("day", 500)},
+    "start": {"chat": Limit("day", 20), "reply": Limit("day", 150)},
+    "plus": {"chat": Limit("day", 50), "reply": Limit("day", 500)},
+    "business": {"chat": Limit("day", 150), "reply": Limit("day", 2000)},
 }
 
 

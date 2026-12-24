@@ -1,9 +1,8 @@
-"""AIService: one entry point for AI features.
+"""AIService: one entry point for AI replies.
 
 For each request it tries the configured text providers in order. A provider
 that errors or times out is skipped; a provider that returns invalid JSON gets
-one corrective retry. The result carries provider name and token usage so that
-cost tracking can be added when persistence lands.
+one corrective retry.
 """
 from __future__ import annotations
 
@@ -16,9 +15,9 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.ai.prompts import ideas_prompt, reply_prompt, text_prompt
+from app.ai.prompts import reply_prompt
 from app.ai.providers import ProviderError, TextProvider
-from app.ai.schemas import IdeasOutput, IdeasRequest, ReplyOutput, TextOutput, TextRequest
+from app.ai.schemas import ReplyOutput
 from app.errors import ServiceUnavailable
 
 log = logging.getLogger("storyai.ai")
@@ -73,20 +72,6 @@ class AIService:
                              tone: str = "normal") -> Generation[ReplyOutput]:
         system, user = reply_prompt(info, history, message, tone)
         return await self._structured(system, user, ReplyOutput)
-
-    async def generate_ideas(self, req: IdeasRequest) -> Generation[IdeasOutput]:
-        system, user = ideas_prompt(req)
-        result = await self._structured(system, user, IdeasOutput)
-        # never return more than the user asked for
-        return Generation(IdeasOutput(ideas=result.data.ideas[: req.count]), result.provider, result.input_tokens, result.output_tokens)
-
-    async def generate_text(self, req: TextRequest) -> Generation[TextOutput]:
-        system, user = text_prompt(req)
-        result = await self._structured(system, user, TextOutput)
-        return Generation(
-            TextOutput(variants=result.data.variants[: req.variants], hashtags=result.data.hashtags),
-            result.provider, result.input_tokens, result.output_tokens,
-        )
 
     async def generate_chat(self, history: list[tuple[str, str]], message: str) -> str:
         """Free-text answer for the bot's /chat mode. `history` is (role, text) pairs, role 'user' or 'bot'."""

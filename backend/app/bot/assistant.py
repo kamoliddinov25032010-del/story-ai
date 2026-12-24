@@ -36,6 +36,8 @@ MESSAGE_MAX = 1000
 OWNER_PAUSE_SECONDS = 600  # the owner is talking themselves: stay out of the way
 PREMIUM_DAYS = 30
 MAX_DRAFTS = 500
+MUTE_SECONDS = 24 * 3600  # "stay silent with this customer" from a draft
+QUESTIONS_MAX = 20
 CUSTOMER_HOURLY_LIMIT = 10  # AI replies per customer chat per hour: stops one spammer draining the owner's quota
 CUSTOMER_WINDOW_SECONDS = 3600
 REPLY_MAX_CHARS = 1000
@@ -222,7 +224,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return [Out(tg, t(lang, "status",
                               connected=t(lang, "yes" if owner.connection_id and owner.can_reply else "no"),
                               mode=t(lang, "mode_" + owner.mode), info=t(lang, "yes" if owner.info else "no"),
-                              plan=PLAN_NAMES[snap["plan"]], used=used["used"], limit=used["limit"]), menu=lang)]
+                              plan=PLAN_NAMES[snap["plan"]], used=used["used"], limit=used["limit"]),
+                        buttons=self.status_buttons(owner, lang))]
         if action == "premium":
             return await self.plans_screen(user)
         if action == "language":
@@ -255,6 +258,34 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if prefix == "mode" and value in ("draft", "auto", "off"):
             owner.mode = value
             return self._flag_admin([Out(tg, t(lang, "mode_set", mode=t(lang, "mode_" + value)), menu=lang)])
+        if prefix in ("ed", "mu"):
+            draft = self._drafts.get(value)
+            if draft is None or draft.owner_id != tg:
+                return [Out(tg, t(lang, "expired"))]
+            if prefix == "ed":
+                return self._ask(tg, lang, "edit_draft", t(lang, "ask_edit"), data=value)
+            del self._drafts[value]  # the customer's question is not answered: the owner takes over this chat
+            owner.muted_chats[str(draft.chat_id)] = self.now().timestamp() + MUTE_SECONDS
+            return [Out(tg, t(lang, "muted_done", hours=MUTE_SECONDS // 3600), buttons=[
+                [(t(lang, "b_unmute"), f"um:{draft.chat_id}")]], menu=lang)]
+        if prefix == "mm":  # the reply-mode choice, one tap from the status screen
+            return [self._mode_menu(tg, lang, owner)]
+        if prefix == "um":
+            owner.muted_chats.pop(value, None)
+            return self.muted_panel(tg, lang, owner)
+        if prefix == "mq":
+            return self.muted_panel(tg, lang, owner)
+        if prefix == "qs":
+            return self.questions_panel(tg, lang, owner)
+        if prefix == "aq":
+            question = next((q for q in owner.questions if q["id"] == value), None)
+            if question is None:
+                return [Out(tg, t(lang, "expired"))]
+            return self._ask(tg, lang, "answer_q", t(lang, "ask_answer_q", who=question["who"],
+                                                       message=question["text"]), data=value)
+        if prefix == "dq":
+            owner.questions = [q for q in owner.questions if q["id"] != value]
+            return self.questions_panel(tg, lang, owner)
         if prefix in ("ok", "no"):
             draft = self._drafts.get(value)
             if draft is None or draft.owner_id != tg:  # only the owner can send their own draft
@@ -329,6 +360,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return []
         if self.is_paused(owner) or self._paused.get(key, 0) > self._clock():
             return []
+        if self.live_mutes(owner).get(str(chat_id), 0):  # the owner took this chat over for a while
+            return []
         self._seen[key] = self._clock()
 
         history = list(self._history[key])
@@ -376,7 +409,9 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             result = result.model_copy(update={"can_answer": False})
         if not result.can_answer or not result.reply:
             self.count_unanswered(owner, who, text)
-            return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text))]
+            qid = self.add_question(owner, chat_id, connection_id, who, text)
+            return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text),
+                        buttons=[[(t(lang, "b_answer"), f"aq:{qid}")]])]
         return self._answer(owner, lang, connection_id, chat_id, who, text, result.reply)
 
     def _customer_allowed(self, key: tuple[int, int]) -> bool:
@@ -414,9 +449,47 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         draft_id = uuid.uuid4().hex[:16]
         if len(self._drafts) >= MAX_DRAFTS:
             del self._drafts[next(iter(self._drafts))]
-        self._drafts[draft_id] = Draft(owner.telegram_id, connection_id, chat_id, reply)
+        self._drafts[draft_id] = Draft(owner.telegram_id, connection_id, chat_id, reply, who, text)
         return [Out(owner.telegram_id, t(lang, "draft", who=who, message=text, reply=reply),
-                    buttons=[[(t(lang, "send"), f"ok:{draft_id}"), (t(lang, "drop"), f"no:{draft_id}")]])]
+                    buttons=self.draft_buttons(lang, draft_id))]
+
+    @staticmethod
+    def draft_buttons(lang: str, draft_id: str) -> list:
+        return [[(t(lang, "send"), f"ok:{draft_id}"), (t(lang, "drop"), f"no:{draft_id}")],
+                [(t(lang, "b_edit"), f"ed:{draft_id}"), (t(lang, "b_mute_chat"), f"mu:{draft_id}")]]
+
+    def add_question(self, owner: Owner, chat_id: int, connection_id: str, who: str, text: str) -> str:
+        """A customer question the bot could not answer: kept until the owner replies or dismisses it."""
+        qid = uuid.uuid4().hex[:8]
+        owner.questions = (owner.questions + [{"id": qid, "chat_id": chat_id, "connection_id": connection_id,
+                                               "who": who[:40], "text": text[:300]}])[-QUESTIONS_MAX:]
+        return qid
+
+    def status_buttons(self, owner: Owner, lang: str) -> list:
+        rows = [[(t(lang, "b_mode"), "mm:"), (t(lang, "b_pause_quick"), "pz:1")]]
+        if owner.questions:
+            rows.append([(t(lang, "b_questions", count=len(owner.questions)), "qs:")])
+        muted = self.live_mutes(owner)
+        if muted:
+            rows.append([(t(lang, "b_muted", count=len(muted)), "mq:")])
+        return rows
+
+    def live_mutes(self, owner: Owner) -> dict[str, float]:
+        now = self.now().timestamp()
+        return {chat: until for chat, until in owner.muted_chats.items() if until > now}
+
+    def questions_panel(self, tg: int, lang: str, owner: Owner) -> list:
+        if not owner.questions:
+            return [Out(tg, t(lang, "questions_empty"), menu=lang)]
+        rows = [[(f"{q['who']}: {q['text'][:30]}", f"aq:{q['id']}"), ("🗑", f"dq:{q['id']}")] for q in owner.questions]
+        return [Out(tg, t(lang, "questions_panel"), buttons=rows)]
+
+    def muted_panel(self, tg: int, lang: str, owner: Owner) -> list:
+        muted = self.live_mutes(owner)
+        if not muted:
+            return [Out(tg, t(lang, "muted_empty"), menu=lang)]
+        rows = [[(f"💬 {chat}", f"um:{chat}")] for chat in muted]
+        return [Out(tg, t(lang, "muted_panel"), buttons=rows)]
 
     # ------------------------------------------------------------ setup wizard, FAQ, feedback
     @staticmethod

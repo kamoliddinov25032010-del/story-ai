@@ -18,6 +18,8 @@ class Draft:
     connection_id: str
     chat_id: int
     text: str
+    who: str = ""  # the customer's name, shown again when the draft is edited
+    question: str = ""  # the customer's message the draft answers
 
 
 @dataclass
@@ -65,6 +67,8 @@ class Owner:
     report_sent: str = ""
     days: dict[str, int] = field(default_factory=dict)  # answers per past day, for the weekly view
     paused_until: float = 0  # unix time
+    muted_chats: dict[str, float] = field(default_factory=dict)  # chat id -> unix time until which the bot stays silent
+    questions: list[dict] = field(default_factory=list)  # customer questions waiting for the owner: id, chat_id, connection_id, who, text
     presets: dict[str, dict[str, str]] = field(default_factory=dict)  # profile templates
     rotate_bios: list[str] = field(default_factory=list)
     rotate_hours: int = 0

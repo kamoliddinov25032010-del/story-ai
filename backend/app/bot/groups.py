@@ -89,6 +89,8 @@ class GroupFeatures:
                     return []
                 who = (sender_name or "?")[:60]
                 self.count_unanswered(owner, who, text)
-                return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text))]
+                qid = self.add_question(owner, chat_id, "", who, text)  # group questions are answered as the bot
+                return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text),
+                            buttons=[[(t(lang, "b_answer"), f"aq:{qid}")]])]
         self.count_answer(owner)
         return [Out(chat_id, reply, reply_to=message_id)]

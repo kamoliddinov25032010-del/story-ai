@@ -199,6 +199,7 @@ class PremiumFeatures:
         now = self.local_now()
         self._prune(now)
         for owner in list(self.store.owners.values()):
+            owner.muted_chats = self.live_mutes(owner)  # expired mutes are forgotten
             user = await self.services.users.get_by_telegram_id(owner.telegram_id)
             if user is None or user.is_banned or not await self.is_premium(user):
                 continue

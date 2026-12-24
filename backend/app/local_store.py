@@ -1,7 +1,7 @@
 """Keeps the in-memory stores in one JSON file, so a bot running without
-Supabase does not lose users, quotas, plans and history on restart.
+the bot does not lose users, quotas, plans and history on restart.
 
-For a single process only. Images are not stored: they already live in the chat.
+For a single process only.
 """
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from app.content import TextItem
 from app.repositories import UserRecord
 from app.usage import Subscription
 
@@ -24,9 +23,9 @@ WRITE_INTERVAL_SECONDS = 5.0  # a busy bot must not rewrite the whole file on ev
 
 
 class LocalStore:
-    def __init__(self, path: str, users, plans, ledger, content, clock=time.monotonic):
+    def __init__(self, path: str, users, plans, ledger, clock=time.monotonic):
         self._path = Path(path)
-        self._users, self._plans, self._ledger, self._content = users, plans, ledger, content
+        self._users, self._plans, self._ledger = users, plans, ledger
         self._clock = clock
         self._last_write = float("-inf")
         self._dirty = False
@@ -43,7 +42,6 @@ class LocalStore:
             self._plans.set(user_id, sub["plan"], expires)
         for user_id, feature, ts, delta in data.get("usage", []):
             self._ledger._ledger[(user_id, feature)].append((datetime.fromisoformat(ts), delta))
-        self._content._items.extend(TextItem(**row) for row in data.get("texts", []))
 
     def save(self) -> None:
         """Throttled: marks the data dirty and writes if the last write is old enough."""
@@ -64,7 +62,6 @@ class LocalStore:
                       for uid, s in self._plans._subs.items()},
             "usage": [[uid, feature, ts.isoformat(), delta]
                       for (uid, feature), rows in self._ledger._ledger.items() for ts, delta in rows if ts >= cutoff],
-            "texts": [asdict(i) for i in self._content._items],
         }
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)

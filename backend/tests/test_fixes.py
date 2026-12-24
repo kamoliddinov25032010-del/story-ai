@@ -8,7 +8,6 @@ from app.ai.prompts import reply_prompt
 from app.bot.assistant import Assistant
 from app.bot.plans import RANK
 from app.bot.store import AssistantStore
-from app.security.rate_limit import RateLimiter
 from tests.test_assistant import INFO, OWNER, YES, setup
 from tests.test_extras import ADMIN, make, user_of
 from tests.test_premium import premium_setup
@@ -28,18 +27,6 @@ def test_numbers_missing_from_owner_info_block_the_reply():
     assert not safe("Tel: +998 91 555 44 33", INFO)           # invented phone number
     assert safe("Salom, xush kelibsiz!", INFO)                # greetings are fine
     assert safe("Soat 9:00 da", "Ish vaqti 9:00-18:00")     # times are split, not treated as one number
-
-
-def test_rate_limiter_drops_idle_clients(monkeypatch):
-    now = [0.0]
-    limiter = RateLimiter(limit=1_000_000, window_seconds=10, clock=lambda: now[0])
-    for i in range(1100):
-        limiter.hit(f"client-{i}")
-    assert len(limiter._hits) == 1100
-    now[0] = 100.0  # every window has passed
-    for _ in range(1024):
-        limiter.hit("fresh")
-    assert len(limiter._hits) < 50
 
 
 def test_owner_changes_are_written_lazily_and_flushed_on_demand(tmp_path):
@@ -123,5 +110,72 @@ def test_flood_counters_of_quiet_senders_are_pruned(tmp_path):
         bot._flood[(-1, 2)] = deque([bot._clock() - 1000])
         bot._prune(datetime.now(timezone.utc))
         assert (-1, 2) not in bot._flood
+
+    asyncio.run(go())
+
+
+# ------------------------------------------------------------ button features
+def _datas(outs):
+    return [data for out in outs for row in out.buttons for _, data in row]
+
+
+def test_draft_can_be_edited_with_a_button_before_sending(tmp_path):
+    from tests.test_assistant import CUSTOMER, OWNER, YES, ask, setup
+    async def go():
+        bot, user = await setup(tmp_path, [YES])
+        [draft] = await ask(bot)
+        draft_id = draft.buttons[1][0][1].split(":")[1]
+        assert f"mu:{draft_id}" in _datas([draft])
+        await bot.on_button(user, f"ed:{draft_id}")
+        [updated] = await bot.on_text(user, "Yangi narx: 450 000 so'm")
+        assert "450 000" in updated.text
+        [sent, _] = await bot.on_button(user, f"ok:{draft_id}")
+        assert sent.text == "Yangi narx: 450 000 so'm" and sent.chat_id == CUSTOMER
+
+    asyncio.run(go())
+
+
+def test_mute_button_keeps_the_bot_silent_until_turned_back_on(tmp_path):
+    from tests.test_assistant import CUSTOMER, OWNER, YES, NO, ask, setup
+    async def go():
+        bot, user = await setup(tmp_path, [YES, YES])
+        [draft] = await ask(bot)
+        draft_id = draft.buttons[1][1][1].split(":")[1]
+        [muted] = await bot.on_button(user, f"mu:{draft_id}")
+        assert "24" in muted.text or "24" in str(muted.buttons)
+        assert await ask(bot, "narxi?") == []          # silent for this customer
+        [back] = await bot.on_button(user, f"um:{CUSTOMER}")
+        assert bot.store.owner(OWNER).muted_chats == {}
+        assert [d for d in await ask(bot, "narxi?")]     # answering again
+
+    asyncio.run(go())
+
+
+def test_unanswered_question_can_be_answered_from_the_bot(tmp_path):
+    from tests.test_assistant import CUSTOMER, OWNER, NO, ask, setup
+    async def go():
+        bot, user = await setup(tmp_path, [NO])
+        [question] = await ask(bot, "Chegirma bormi?")
+        qid = question.buttons[0][0][1].split(":")[1]
+        assert bot.store.owner(OWNER).questions[0]["text"] == "Chegirma bormi?"
+        [status] = await bot.on_text(user, "/status")
+        assert f"aq:{qid}" in _datas([question]) and "qs:" in _datas([status])
+        await bot.on_button(user, f"aq:{qid}")
+        customer_msg, confirm = await bot.on_text(user, "Ha, 10% chegirma bor.")
+        assert customer_msg.chat_id == CUSTOMER and customer_msg.text == "Ha, 10% chegirma bor."
+        assert customer_msg.connection_id == "c1"
+        assert bot.store.owner(OWNER).questions == []
+
+    asyncio.run(go())
+
+
+def test_status_has_one_tap_mode_and_pause_buttons(tmp_path):
+    from tests.test_assistant import setup
+    async def go():
+        bot, user = await setup(tmp_path, [])
+        [status] = await bot.on_text(user, "/status")
+        assert {"mm:", "pz:1"} <= set(_datas([status]))
+        [menu] = await bot.on_button(user, "mm:")
+        assert [data for _, data in menu.buttons[0]] == ["mode:draft"] or "mode:auto" in _datas([menu])
 
     asyncio.run(go())

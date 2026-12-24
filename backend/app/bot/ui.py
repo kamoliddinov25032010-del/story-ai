@@ -79,6 +79,25 @@ class ButtonUI:
 
         lang, tg = user.language_code, user.telegram_id
         kind, data = self._pending.pop(tg)
+        if kind == "edit_draft":  # the owner rewrote a draft before sending it
+            draft = self.store.drafts.get(data)
+            if draft is None or draft.owner_id != tg:
+                return [Out(tg, t(lang, "expired"))]
+            draft.text = text[:1000]
+            return [Out(tg, t(lang, "draft", who=draft.who, message=draft.question, reply=draft.text),
+                        buttons=self.draft_buttons(lang, data))]
+        if kind == "answer_q":  # the owner answers a waiting customer question from the bot
+            owner = self.store.owner(tg)
+            question = next((q for q in owner.questions if q["id"] == data), None)
+            if question is None:
+                return [Out(tg, t(lang, "expired"))]
+            if question["connection_id"] and question["connection_id"] != owner.connection_id:
+                return [Out(tg, t(lang, "not_connected"))]
+            owner.questions = [q for q in owner.questions if q["id"] != data]
+            self._history[(tg, question["chat_id"])].append(("owner", text))
+            self.count_answer(owner)
+            return [Out(question["chat_id"], text[:4000], connection_id=question["connection_id"]),
+                    Out(tg, t(lang, "answer_sent"), menu=lang)]
         if kind == "admin_id":
             return await self.admin_card(tg, lang, text)
         if kind in ("broadcast", "message"):
