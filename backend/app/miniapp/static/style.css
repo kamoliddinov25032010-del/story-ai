@@ -363,6 +363,50 @@ label input, label select { margin-top: 4px; color: var(--text); }
   100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
 }
 
+/* Qulaylik va animatsiyalar */
+.actions { display: flex; align-items: center; gap: 14px; }
+#refresh { background: none; border: 0; color: var(--text); font-size: 22px; width: 36px; height: 36px; cursor: pointer; }
+#refresh.spin { animation: spin 0.6s ease; }
+
+.tabs button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 68px; border-radius: 14px; font-size: 11px; }
+.tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tabs button.active svg { animation: pop 0.45s ease; }
+.tabs button[data-badge]:not([data-badge=""])::after {
+  content: attr(data-badge); position: absolute; top: 2px; right: 8px; min-width: 17px; padding: 0 4px;
+  border-radius: 99px; background: var(--text); color: var(--ink); border: 1px solid var(--ink); font-size: 10px;
+}
+
+.view > * { animation: slide 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.view > .rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; animation-delay: calc(min(var(--i, 0), 8) * 60ms); }
+.view.quiet > *, .view.quiet .bar { animation: none; opacity: 1; }
+.view > .card.leave, .card.leave { animation: leave 0.28s ease forwards; }
+[hidden] { display: none !important; }
+#search { margin-bottom: 12px; }
+
+.skeleton {
+  height: 110px; margin-bottom: 12px; border-radius: var(--radius);
+  background: linear-gradient(100deg, var(--panel) 35%, #262626 50%, var(--panel) 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+.check input {
+  appearance: none; flex: 0 0 34px; width: 34px; height: 20px; padding: 0; border-radius: 99px; cursor: pointer;
+  background: radial-gradient(circle, #999 7px, transparent 8px) left center / 18px 18px no-repeat #111;
+  transition: background-position 0.25s, background-color 0.25s;
+}
+.check input:checked { background-image: radial-gradient(circle, #000 7px, transparent 8px); background-position: right center; background-color: #fff; }
+
+.btn:disabled { opacity: 0.5; }
+.btn.armed { border-color: #fff; animation: shake 0.35s ease; }
+.retry { display: block; margin: 0 auto; }
+button:focus-visible, .check input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+@keyframes slide { from { opacity: 0; transform: translateX(calc(var(--dir, 0) * 28px)); } }
+@keyframes leave { from { opacity: 1; } to { opacity: 0; transform: translateX(-100%); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes pop { 50% { transform: translateY(-4px) scale(1.18); } }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

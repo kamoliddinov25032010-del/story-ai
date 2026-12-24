@@ -48,6 +48,7 @@
   function toast(message, ok = true) {
     toastEl.textContent = message;
     toastEl.className = "toast show " + (ok ? "ok" : "bad");
+    haptic(ok ? "success" : "error");
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { toastEl.className = "toast"; }, 2400);
   }
@@ -56,9 +57,21 @@
     statusEl.className = "dot" + (online ? " on" : "");
   }
 
+  const haptic = (type) => {
+    const h = tg && tg.HapticFeedback;
+    if (!h) return;
+    if (type === "tap") h.selectionChanged();
+    else h.notificationOccurred(type);
+  };
+  const unsaved = new Map(); // saqlanmagan matnlar: ekran almashsa ham yo'qolmaydi
+  const keyOf = (t) => `${t.form.dataset.form}:${t.form.dataset.id || ""}:${t.name}`;
+  const searchBox = '<input type="search" id="search" placeholder="Ism yoki matn bo\'yicha qidirish" aria-label="Qidirish">';
+
   // ------------------------------------------------------------ screens
   async function renderInbox() {
     const data = await api("GET", "/inbox");
+    const total = data.drafts.length + data.questions.length;
+    document.querySelector('[data-tab="inbox"]').dataset.badge = total || "";
     const drafts = data.drafts.map((d, i) => `
       <article class="card rise" style="--i:${i}">
         <div class="card-head">
@@ -70,6 +83,7 @@
           <textarea name="text" rows="4" maxlength="4000">${esc(d.text)}</textarea>
           <div class="row">
             <button class="btn primary" type="submit">Saqlash</button>
+            <button class="btn" type="button" data-act="copy">Nusxa olish</button>
             <button class="btn" type="button" data-act="discard" data-id="${esc(d.id)}">Rad etish</button>
           </div>
         </form>
@@ -87,6 +101,7 @@
       </article>`).join("");
     if (!drafts && !questions) return empty("Hozircha kutayotgan xabar yo'q");
     return `
+      ${searchBox}
       ${drafts ? `<h2>Javob loyihalari</h2>${drafts}` : ""}
       ${questions ? `<h2>Savollar</h2>${questions}` : ""}
       <p class="hint">Yuborish botdagi ✅ tugmasi orqali amalga oshadi.</p>`;
@@ -232,7 +247,7 @@
   async function renderCustomers() {
     const { customers } = await api("GET", "/customers");
     if (!customers.length) return empty("Hozircha mijozlar yo'q");
-    return customers.map((c, i) => `
+    return searchBox + customers.map((c, i) => `
       <article class="card rise" style="--i:${i}">
         <span class="count">${esc(c.messages)} ta</span>
         <div>
@@ -257,28 +272,110 @@
   // ------------------------------------------------------------ navigation
   let current = "inbox";
 
-  async function show(name) {
+  const tabs = document.getElementById("tabs");
+  const order = [...tabs.querySelectorAll("button")].map((b) => b.dataset.tab);
+  let ticket = 0;
+
+  async function show(name, quiet = false) {
+    const dir = Math.sign(order.indexOf(name) - order.indexOf(current));
+    const mine = ++ticket;
+    const top = view.scrollTop;
     current = name;
-    document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    tabs.querySelector(".active").scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
     if (!initData) {
       view.innerHTML = empty("Ilovani Telegram ichidan oching.");
       setStatus(false);
       return;
     }
-    view.innerHTML = '<div class="loading">Yuklanmoqda</div>';
+    if (!quiet) view.innerHTML = '<div class="skeleton"></div>'.repeat(3);
     try {
-      view.innerHTML = await screens[name]();
+      const html = await screens[name]();
+      if (mine !== ticket) return; // boshqa bo'limga o'tib ketilgan
+      view.style.setProperty("--dir", dir);
+      view.classList.toggle("quiet", quiet);
+      view.innerHTML = html;
+      view.querySelectorAll("textarea, input:not([type=checkbox])").forEach((t) => {
+        if (t.form && unsaved.has(keyOf(t))) t.value = unsaved.get(keyOf(t));
+      });
+      view.querySelectorAll("textarea").forEach(grow);
+      if (!quiet) countUp();
       setStatus(true);
     } catch (err) {
-      view.innerHTML = empty(err.message);
+      if (mine !== ticket) return;
+      view.innerHTML = empty(err.message) + '<button class="btn retry" type="button" data-act="retry">Qayta urinish</button>';
       setStatus(false);
     }
-    view.scrollTop = 0;
+    view.scrollTop = quiet ? top : 0;
   }
+
+  function grow(t) {
+    t.style.height = "auto";
+    t.style.height = Math.min(t.scrollHeight + 2, 360) + "px";
+  }
+
+  function countUp() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    view.querySelectorAll(".stat b").forEach((el) => {
+      const end = Number(el.textContent);
+      if (!end) return;
+      const start = performance.now();
+      const step = (now) => {
+        const p = Math.max(0, Math.min(1, (now - start) / 700));
+        el.textContent = Math.round(end * (1 - (1 - p) ** 3));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  view.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id === "search") {
+      const q = t.value.toLowerCase();
+      view.querySelectorAll("article.card").forEach((c) => {
+        const text = c.textContent + (c.querySelector("textarea")?.value || "");
+        c.hidden = !text.toLowerCase().includes(q);
+      });
+      return;
+    }
+    if (!t.form || t.type === "checkbox") return;
+    unsaved.set(keyOf(t), t.value);
+    if (t.tagName !== "TEXTAREA") return;
+    grow(t);
+    if (t.name === "info") t.form.querySelector(".hint").textContent = `${t.value.length} / 8000`;
+  });
+
+  // Chapga yoki o'ngga surib bo'lim almashtirish
+  let from = null;
+  view.addEventListener("touchstart", (e) => {
+    from = e.target.closest("input, textarea, select, .chart") ? null : e.touches[0];
+  }, { passive: true });
+  view.addEventListener("touchend", (e) => {
+    if (!from) return;
+    const dx = e.changedTouches[0].clientX - from.clientX;
+    const dy = e.changedTouches[0].clientY - from.clientY;
+    const next = order[order.indexOf(current) + (dx < 0 ? 1 : -1)];
+    if (next && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) {
+      haptic("tap");
+      show(next);
+    }
+  }, { passive: true });
+
+  view.addEventListener("click", (e) => {
+    const col = e.target.closest(".bar-col");
+    if (col) toast(col.title + " ta javob");
+  });
+  document.getElementById("refresh").addEventListener("click", (e) => {
+    e.currentTarget.classList.remove("spin");
+    void e.currentTarget.offsetWidth;
+    e.currentTarget.classList.add("spin");
+    show(current, true);
+  });
 
   document.getElementById("tabs").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-tab]");
-    if (btn) show(btn.dataset.tab);
+    if (btn) { haptic("tap"); show(btn.dataset.tab); }
   });
 
   async function runAction(el) {
@@ -308,10 +405,46 @@
   view.addEventListener("click", async (e) => {
     const el = e.target.closest("[data-act]");
     if (!el) return;
+    const act = el.dataset.act;
+    if (act === "retry") return void show(current);
+    if (act === "copy") {
+      try {
+        await navigator.clipboard.writeText(el.form.elements.text.value);
+        toast("Nusxa olindi");
+      } catch (_) {
+        toast("Nusxa olib bo'lmadi", false);
+      }
+      return;
+    }
+    // O'chiruvchi amallar ikki marta bosishni talab qiladi
+    if (["discard", "dismiss", "clear-schedule", "clear-post"].includes(act) && !el.classList.contains("armed")) {
+      const label = el.textContent;
+      el.classList.add("armed");
+      el.textContent = "Tasdiqlaysizmi?";
+      haptic("warning");
+      setTimeout(() => { el.classList.remove("armed"); el.textContent = label; }, 3000);
+      return;
+    }
+    if (el.disabled) return;
+    el.disabled = true;
     try {
-      if (await runAction(el)) show(current);
+      if (await runAction(el)) {
+        const form = el.closest("form");
+        for (const key of unsaved.keys()) {
+          if (act === "clear-schedule" && key.startsWith("schedule:")) unsaved.delete(key);
+          if (act === "clear-post" && key.startsWith(`post:${el.dataset.id}:`)) unsaved.delete(key);
+          if (act === "discard" && form && key.startsWith(`draft:${el.dataset.id}:`)) unsaved.delete(key);
+        }
+        if (act === "discard" || act === "dismiss") {
+          el.closest(".card").classList.add("leave");
+          await new Promise((done) => setTimeout(done, 280));
+        }
+        show(current, true);
+      }
     } catch (err) {
       toast(err.message, false);
+    } finally {
+      el.disabled = false;
     }
   });
 
@@ -323,6 +456,9 @@
     const id = form.dataset.id;
     const fd = new FormData(form);
     const value = (key) => String(fd.get(key) ?? "").trim();
+    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
       if (kind === "draft") {
         await api("POST", `/drafts/${id}/text`, { text: value("text") });
@@ -350,9 +486,14 @@
         return;
       }
       toast("Saqlandi");
-      show(current);
+      for (const key of unsaved.keys()) {
+        if (key.startsWith(`${kind}:${id || ""}:`)) unsaved.delete(key);
+      }
+      show(current, true);
     } catch (err) {
       toast(err.message, false);
+    } finally {
+      submit.disabled = false;
     }
   });
 
