@@ -50,7 +50,7 @@
     toastEl.className = "toast show " + (ok ? "ok" : "bad");
     haptic(ok ? "success" : "error");
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => { toastEl.className = "toast"; }, 2400);
+    toast.timer = setTimeout(() => { toastEl.className = "toast"; }, 2000);
   }
 
   function setStatus(online) {
@@ -66,6 +66,9 @@
   const unsaved = new Map(); // saqlanmagan matnlar: ekran almashsa ham yo'qolmaydi
   const keyOf = (t) => `${t.form.dataset.form}:${t.form.dataset.id || ""}:${t.name}`;
   const searchBox = '<input type="search" id="search" placeholder="Ism yoki matn bo\'yicha qidirish" aria-label="Qidirish">';
+
+  const TEMPLATES = { Narxlar: "Narxlar:\n- ", Manzil: "Manzil: ", "Ish vaqti": "Ish vaqti: ", "Yetkazib berish": "Yetkazib berish: ", Aloqa: "Aloqa: " };
+  let byCount = false;
 
   // ------------------------------------------------------------ screens
   async function renderInbox() {
@@ -114,6 +117,7 @@
         <h2>Bilim bazasi</h2>
         <p class="hint">Bot javoblari shu matn asosida tuziladi.</p>
         <form data-form="kb">
+          <div class="chips">${Object.keys(TEMPLATES).map((k) => `<button class="seg" type="button" data-act="tpl" data-tpl="${k}">+ ${k}</button>`).join("")}</div>
           <textarea name="info" rows="12" maxlength="8000">${esc(data.info)}</textarea>
           <div class="row">
             <span class="hint">${(data.info || "").length} / 8000</span>
@@ -247,7 +251,9 @@
   async function renderCustomers() {
     const { customers } = await api("GET", "/customers");
     if (!customers.length) return empty("Hozircha mijozlar yo'q");
-    return searchBox + customers.map((c, i) => `
+    if (byCount) customers.sort((a, b) => b.messages - a.messages);
+    const sortBar = `<div class="chips"><button class="seg" type="button" data-act="sort">${byCount ? "Saralash: xabar soni" : "Saralash: odatiy"}</button><button class="seg" type="button" data-act="copy-list">Ro'yxatni nusxalash</button></div>`;
+    return searchBox + sortBar + customers.map((c, i) => `
       <article class="card rise" style="--i:${i}">
         <span class="count">${esc(c.messages)} ta</span>
         <div>
@@ -407,6 +413,24 @@
     if (!el) return;
     const act = el.dataset.act;
     if (act === "retry") return void show(current);
+    if (act === "sort") { byCount = !byCount; return void show(current, true); }
+    if (act === "tpl") {
+      const t = view.querySelector('[name="info"]');
+      t.value = (t.value.trim() ? t.value.trimEnd() + "\n\n" : "") + TEMPLATES[el.dataset.tpl];
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+      t.focus();
+      return;
+    }
+    if (act === "copy-list") {
+      const list = [...view.querySelectorAll("article.card:not([hidden]) .who")].map((w) => w.textContent);
+      try {
+        await navigator.clipboard.writeText(list.join("\n"));
+        toast(`${list.length} ta ism nusxalandi`);
+      } catch (_) {
+        toast("Nusxa olib bo'lmadi", false);
+      }
+      return;
+    }
     if (act === "copy") {
       try {
         await navigator.clipboard.writeText(el.form.elements.text.value);
@@ -496,6 +520,54 @@
       submit.disabled = false;
     }
   });
+
+  // Yorug' va qorong'i mavzu
+  const themeBtn = document.getElementById("theme");
+  function setTheme(light) {
+    document.documentElement.classList.toggle("light", light);
+    themeBtn.textContent = light ? "☾" : "☀";
+    try { localStorage.setItem("theme", light ? "light" : "dark"); } catch (_) { /* saqlanmasa ham ishlaydi */ }
+  }
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (_) { saved = null; }
+  setTheme(saved ? saved === "light" : Boolean(tg && tg.colorScheme === "light"));
+  themeBtn.addEventListener("click", () => {
+    haptic("tap");
+    setTheme(!document.documentElement.classList.contains("light"));
+  });
+
+  // Bosilgan joydan to'lqin
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".btn, .seg");
+    if (!btn) return;
+    const box = btn.getBoundingClientRect();
+    const wave = document.createElement("i");
+    wave.className = "ripple";
+    wave.style.left = `${e.clientX - box.left}px`;
+    wave.style.top = `${e.clientY - box.top}px`;
+    btn.append(wave);
+    setTimeout(() => wave.remove(), 500);
+  });
+
+  // Inbox har 20 soniyada o'zi yangilanadi (yozayotganingizda tegmaydi)
+  let seen = null;
+  setInterval(async () => {
+    if (!initData || document.hidden || current !== "inbox") return;
+    try {
+      const data = await api("GET", "/inbox");
+      const ids = [...data.drafts, ...data.questions].map((x) => x.id);
+      const fresh = seen && ids.some((id) => !seen.includes(id));
+      const changed = seen && ids.join() !== seen.join();
+      const busy = view.querySelector(".armed") || view.querySelector("#search")?.value
+        || document.activeElement.matches("input, textarea");
+      if (changed && busy) return;
+      seen = ids;
+      if (changed) await show("inbox", true);
+      if (fresh) toast("Yangi xabar keldi");
+    } catch (_) {
+      setStatus(false);
+    }
+  }, 20000);
 
   show("inbox");
 })();

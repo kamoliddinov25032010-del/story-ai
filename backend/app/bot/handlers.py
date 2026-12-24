@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
+from aiogram.filters import Command
 from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatPermissions, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
                            PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
@@ -244,10 +245,29 @@ async def on_photo(message: Message, bot: Bot, assistant: Assistant):
     await send(bot, await assistant.on_photo(user, message.photo[-1].file_id))
 
 
+STATS_TITLES = {"uz": ("So'nggi 7 kun", "Jami javob"), "ru": ("Последние 7 дней", "Всего ответов"),
+                "en": ("Last 7 days", "Total replies")}
+
+
+@router.message(F.chat.type == "private", Command("stats"))
+async def on_stats(message: Message, assistant: Assistant):
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    owner = assistant.store.owner(user.telegram_id)
+    title, total = STATS_TITLES.get(user.language_code, STATS_TITLES["en"])
+    days = sorted(owner.days.items())[-7:]
+    top = max([count for _, count in days] + [1])
+    rows = [f"{day[5:]}  {'▇' * round(count * 10 / top)} {count}" for day, count in days]
+    await message.answer("\n".join([f"📊 {title}", "", *(rows or ["—"]), "", f"{total}: {owner.answered}"]))
+
+
 @router.message()
 async def on_message(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
+    try:  # "yozmoqda..." animatsiyasi; u chiqmasa ham javob ketaveradi
+        await bot.send_chat_action(message.chat.id, "typing")
+    except Exception:
+        pass
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
     assistant.save()
     await send(bot, await assistant.on_text(user, message.text or ""), assistant)

@@ -143,7 +143,10 @@ class FunFeatures:
     def score_text(self, tg: int, lang: str) -> list:
         from app.bot.assistant import Out
 
-        return [Out(tg, t(lang, "quiz_score", score=self.store.owner(tg).quiz_score), menu=lang)]
+        score = self.store.owner(tg).quiz_score
+        step = score % 10  # har 10 to'g'ri javob yangi daraja
+        bar = "▰" * step + "▱" * (10 - step)
+        return [Out(tg, t(lang, "quiz_score", score=score) + f"\n\n🏅 {score // 10 + 1}  {bar}  {step}/10", menu=lang)]
 
     # ---------------------------------------------------------------- central bank rates
     async def _rates_rows(self) -> list[dict]:

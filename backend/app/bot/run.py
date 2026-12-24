@@ -23,7 +23,7 @@ from app.container import build_services
 from app.miniapp.api import MiniApi
 from app.miniapp.server import start as start_miniapp
 
-COMMANDS = [("start", "Menu")]  # everything else is on the keyboard buttons
+COMMANDS = [("start", "Menu"), ("stats", "📊 Statistika")]  # everything else is on the keyboard buttons
 
 
 async def scheduler(bot: Bot, assistant: Assistant) -> None:

@@ -407,6 +407,25 @@ button:focus-visible, .check input:focus-visible { outline: 2px solid #fff; outl
 @keyframes pop { 50% { transform: translateY(-4px) scale(1.18); } }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
+.toast { opacity: 0; visibility: hidden; transition: transform 0.3s, opacity 0.3s, visibility 0.3s; }
+.toast.show { opacity: 1; visibility: visible; }
+.toast.ok::before { content: "✓"; display: inline-block; margin-right: 8px; animation: pop 0.5s ease; }
+#theme { background: none; border: 0; color: var(--text); font-size: 20px; width: 36px; height: 36px; cursor: pointer; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.btn, .seg { position: relative; overflow: hidden; }
+.ripple { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #888; pointer-events: none; animation: ripple 0.5s ease-out forwards; }
+@keyframes ripple { from { opacity: 0.5; } to { opacity: 0; transform: scale(12); } }
+
+:root.light { --bg: #f5f5f5; --panel: #fff; --panel2: #eee; --line: #ddd; --text: #111; --muted: #666; --accent: #111; --ink: #fff; color-scheme: light; }
+.light .tabs { background: rgba(245, 245, 245, 0.94); }
+.light .quote { color: #444; }
+.light .toast { background: #111; color: #fff; }
+.light .bar { background: linear-gradient(#111, #888); }
+.light .skeleton { background-image: linear-gradient(100deg, #fff 35%, #e4e4e4 50%, #fff 65%); }
+.light .check input { background-color: #ccc; }
+.light .check input:checked { background-color: #111; background-image: radial-gradient(circle, #fff 7px, transparent 8px); }
+.light .dot.on, .light .btn.armed { border-color: #111; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
