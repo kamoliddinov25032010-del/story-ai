@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from collections import deque
+from datetime import timedelta
 from typing import Awaitable, Callable
 
 from app.bot.fun_texts import FUN_TEXTS
@@ -34,6 +35,20 @@ QUIZ: tuple[tuple[str, tuple[str, ...], int], ...] = (
     ("Quyosh tizimidagi eng katta sayyora qaysi?", ("Mars", "Yer", "Saturn", "Yupiter"), 3),
     ("Odam skeletida taxminan necha suyak bor?", ("106", "206", "306", "156"), 1),
     ("Amir Temur poytaxt qilib qaysi shaharni tanlagan?", ("Samarqand", "Buxoro", "Xiva", "Toshkent"), 0),
+    ('Fransiya poytaxti qaysi?', ('Lion', 'Parij', 'Marsel', 'Nitssa'), 1),
+    ('Bir sutkada necha daqiqa bor?', ('1440', '1200', '3600', '960'), 0),
+    ('Eng tez yuguradigan quruqlik hayvoni qaysi?', ('Sher', 'Ot', 'Gepard', "Bo'ri"), 2),
+    ('Alisher Navoiyning besh dostoni qanday ataladi?', ('Devon', 'Xamsa', "Qutadg'u bilig", 'Boburnoma'), 1),
+    ('Kompyuterning "miyasi" nima?', ('Monitor', 'Protsessor', 'Klaviatura', 'Printer'), 1),
+    ('Oltinning kimyoviy belgisi qaysi?', ('Ag', 'Fe', 'Au', 'Cu'), 2),
+    ("Uchburchak ichki burchaklari yig'indisi necha gradus?", ('90', '180', '270', '360'), 1),
+    ('Yaponiya pul birligi qaysi?', ('Yuan', 'Von', 'Iyena', 'Rupiya'), 2),
+    ("Eng baland tog' cho'qqisi qaysi?", ('Everest', 'Elbrus', 'Kilimanjaro', 'Monblan'), 0),
+    ('Al-Xorazmiy qaysi fan asoschilaridan?', ('Algebra', 'Botanika', 'Geologiya', 'Tilshunoslik'), 0),
+    ('Kamalakda nechta rang bor?', ('5', '6', '7', '8'), 2),
+    ('1 bayt necha bit?', ('4', '8', '16', '32'), 1),
+    ('Qaysi sayyora "qizil sayyora" deyiladi?', ('Venera', 'Mars', 'Merkuriy', 'Neptun'), 1),
+    ('Orol dengizi qaysi ikki daryodan suv oladi?', ('Amudaryo va Sirdaryo', 'Zarafshon va Chirchiq', 'Volga va Ural', 'Nil va Kongo'), 0),
 )
 
 
@@ -137,7 +152,12 @@ class FunFeatures:
         owner.quiz_day = today
         if choice == correct:
             owner.quiz_score += 1
-            return [Out(tg, t(lang, "quiz_right", score=owner.quiz_score), menu=lang)]
+            yesterday = (self.local_now().date() - timedelta(days=1)).isoformat()
+            owner.quiz_streak = owner.quiz_streak + 1 if owner.quiz_streak_day == yesterday else 1
+            owner.quiz_streak_day = today
+            text = t(lang, "quiz_right", score=owner.quiz_score) + "\n" + t(lang, "quiz_streak", days=owner.quiz_streak)
+            return [Out(tg, text, menu=lang)]
+        owner.quiz_streak = 0
         return [Out(tg, t(lang, "quiz_wrong", answer=options[correct], score=owner.quiz_score), menu=lang)]
 
     def score_text(self, tg: int, lang: str) -> list:
@@ -170,6 +190,10 @@ class FunFeatures:
             return [Out(tg, t(lang, "kurs_fail"), menu=lang)]
         when = str(picked[0].get("Date", ""))
         lines = [t(lang, "kurs_title", date=when)]
-        lines += [t(lang, "kurs_line", code=row["Ccy"], nominal=row.get("Nominal", "1"), rate=row.get("Rate", "?"))
-                  for row in picked]
+        for row in picked:
+            line = t(lang, "kurs_line", code=row["Ccy"], nominal=row.get("Nominal", "1"), rate=row.get("Rate", "?"))
+            diff = str(row.get("Diff", "")).strip()
+            if diff and diff.strip("-0."):  # show the change only when the rate moved
+                line += f"  📉 {diff}" if diff.startswith("-") else f"  📈 +{diff.lstrip('+')}"
+            lines.append(line)
         return [Out(tg, "\n".join(lines), menu=lang)]

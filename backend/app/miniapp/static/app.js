@@ -116,6 +116,7 @@
       <section class="card rise">
         <h2>Bilim bazasi</h2>
         <p class="hint">Bot javoblari shu matn asosida tuziladi.</p>
+        <div class="meter">${meter(data.info)}</div>
         <form data-form="kb">
           <div class="chips">${Object.keys(TEMPLATES).map((k) => `<button class="seg" type="button" data-act="tpl" data-tpl="${k}">+ ${k}</button>`).join("")}</div>
           <textarea name="info" rows="12" maxlength="8000">${esc(data.info)}</textarea>
@@ -264,7 +265,48 @@
       </article>`).join("");
   }
 
+  const NEWS = [
+    ["Bilim bazasi o'lchagichi", "Matningizda narx, manzil, ish vaqti, yetkazib berish va aloqa bor-yo'qligini ko'rsatadi.", "kb", "Bazani ochish"],
+    ["Kunlik savolda seriya", "Botda ketma-ket to'g'ri javob bergan kunlaringiz 🔥 bilan hisoblanadi. Yangi savollar ham qo'shildi."],
+    ["Kurs o'zgarishi", "Botdagi valyuta kursi endi 📈 📉 bilan ko'tarilgan yoki tushganini ko'rsatadi."],
+    ["Yangi animatsiyalar", "Saqlaganda uchqunlar, mavzu almashganda doira bo'lib ochilish.", "stats", "Statistikani ko'rish"],
+  ];
+
+  async function renderNews() {
+    return `<h2>Yangiliklar</h2>` + NEWS.map(([title, text, tab, label], i) => `
+      <article class="card rise" style="--i:${i}">
+        <span class="who">${esc(title)}</span>
+        <p class="hint">${esc(text)}</p>
+        ${tab ? `<div class="row"><button class="btn" type="button" data-act="go" data-go="${tab}">${esc(label)}</button></div>` : ""}
+      </article>`).join("");
+  }
+
+  const TOPICS = { Narxlar: /narx|so'm|\$/i, Manzil: /manzil|ko'cha/i, "Ish vaqti": /ish vaqt|\d{1,2}:\d{2}/i, "Yetkazib berish": /yetkaz|dostavka/i, Aloqa: /aloqa|telefon|\+998/i };
+
+  function meter(text) {
+    const value = String(text || "").replace(/[‘’ʻʼ`]/g, "'");
+    const found = Object.entries(TOPICS).map(([name, re]) => [name, re.test(value)]);
+    const percent = found.filter(([, ok]) => ok).length * 20;
+    return `<span class="who">To'liqlik: ${percent}%</span>
+      <div class="track"><i style="width:${percent}%"></i></div>
+      <div class="chips">${found.map(([name, ok]) => `<span class="chip ${ok ? "got" : "miss"}">${ok ? "✓" : "+"} ${name}</span>`).join("")}</div>`;
+  }
+
+  function sparks() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let n = 0; n < 14; n++) {
+      const dot = document.createElement("i");
+      const angle = (n / 14) * Math.PI * 2;
+      dot.className = "spark";
+      dot.style.setProperty("--x", `${Math.cos(angle) * (50 + (n % 3) * 18)}px`);
+      dot.style.setProperty("--y", `${Math.sin(angle) * (50 + (n % 3) * 18)}px`);
+      document.body.append(dot);
+      setTimeout(() => dot.remove(), 700);
+    }
+  }
+
   const screens = {
+    news: renderNews,
     inbox: renderInbox,
     kb: renderKb,
     stats: renderStats,
@@ -289,7 +331,7 @@
     current = name;
     tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
     tabs.querySelector(".active").scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-    if (!initData) {
+    if (!initData && name !== "news") {
       view.innerHTML = empty("Ilovani Telegram ichidan oching.");
       setStatus(false);
       return;
@@ -301,6 +343,8 @@
       view.style.setProperty("--dir", dir);
       view.classList.toggle("quiet", quiet);
       view.innerHTML = html;
+      const info = view.querySelector('[name="info"]');
+      if (info) view.querySelector(".meter").innerHTML = meter(unsaved.get(keyOf(info)) ?? info.value);
       view.querySelectorAll("textarea, input:not([type=checkbox])").forEach((t) => {
         if (t.form && unsaved.has(keyOf(t))) t.value = unsaved.get(keyOf(t));
       });
@@ -349,7 +393,10 @@
     unsaved.set(keyOf(t), t.value);
     if (t.tagName !== "TEXTAREA") return;
     grow(t);
-    if (t.name === "info") t.form.querySelector(".hint").textContent = `${t.value.length} / 8000`;
+    if (t.name === "info") {
+      t.form.querySelector(".hint").textContent = `${t.value.length} / 8000`;
+      view.querySelector(".meter").innerHTML = meter(t.value);
+    }
   });
 
   // Chapga yoki o'ngga surib bo'lim almashtirish
@@ -413,6 +460,7 @@
     if (!el) return;
     const act = el.dataset.act;
     if (act === "retry") return void show(current);
+    if (act === "go") return void show(el.dataset.go);
     if (act === "sort") { byCount = !byCount; return void show(current, true); }
     if (act === "tpl") {
       const t = view.querySelector('[name="info"]');
@@ -510,6 +558,7 @@
         return;
       }
       toast("Saqlandi");
+      sparks();
       for (const key of unsaved.keys()) {
         if (key.startsWith(`${kind}:${id || ""}:`)) unsaved.delete(key);
       }
@@ -533,7 +582,9 @@
   setTheme(saved ? saved === "light" : Boolean(tg && tg.colorScheme === "light"));
   themeBtn.addEventListener("click", () => {
     haptic("tap");
-    setTheme(!document.documentElement.classList.contains("light"));
+    const flip = () => setTheme(!document.documentElement.classList.contains("light"));
+    if (document.startViewTransition) document.startViewTransition(flip);
+    else flip();
   });
 
   // Bosilgan joydan to'lqin

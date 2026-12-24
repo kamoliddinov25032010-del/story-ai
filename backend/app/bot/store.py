@@ -84,6 +84,8 @@ class Owner:
     setup_answers: list[str] = field(default_factory=list)
     quiz_score: int = 0  # daily quiz points
     quiz_day: str = ""  # last day a point was taken (ISO date)
+    quiz_streak: int = 0  # correct answers on consecutive days
+    quiz_streak_day: str = ""  # day of the last correct answer
 
 
 class AssistantStore:

@@ -433,3 +433,22 @@ button:focus-visible, .check input:focus-visible { outline: 2px solid #fff; outl
   }
   .rise { opacity: 1; }
 }
+
+/* Bilim bazasi o'lchagichi */
+.meter { margin-bottom: 12px; }
+.track { height: 8px; margin: 8px 0; border-radius: 8px; background: var(--line); overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--accent); transition: width 0.5s ease; animation: fill 0.8s ease; }
+.chip.miss { opacity: 0.55; border-style: dashed; }
+@keyframes fill { from { width: 0; } }
+
+/* Saqlangandagi uchqunlar */
+.spark { position: fixed; left: 50%; top: 45%; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); pointer-events: none; z-index: 50; animation: spark 0.7s ease-out forwards; }
+@keyframes spark { to { transform: translate(var(--x), var(--y)) scale(0); } }
+
+/* Mavzu doira bo'lib almashadi */
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: reveal 0.55s ease-in-out; }
+@keyframes reveal { from { clip-path: circle(0 at 90% 4%); } to { clip-path: circle(150% at 90% 4%); } }
+@media (prefers-reduced-motion: reduce) {
+  .track i, ::view-transition-new(root) { animation: none; transition: none; }
+}
