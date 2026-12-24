@@ -6,6 +6,16 @@ import json
 
 from app.ai.schemas import IdeasRequest, TextRequest
 
+def _dump(data) -> str:
+    """JSON for inside a tag. '<' and '>' are escaped, so no text can close the tag early."""
+    return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
+
+
+def _fenced(text: str) -> str:
+    """Owner text placed between tags: markup characters are escaped the same way."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
+
+
 LANGUAGE_NAMES = {"uz": "Uzbek (Latin script)", "ru": "Russian", "en": "English"}
 
 PLATFORM_RULES = {
@@ -38,7 +48,7 @@ def ideas_prompt(req: IdeasRequest) -> tuple[str, str]:
         "category": req.category, "topic": req.topic, "mood": req.mood, "audience": req.audience,
         "platform": req.platform, "style": req.style, "number_of_ideas": req.count,
     }
-    return system, f"<request>{json.dumps(payload, ensure_ascii=False)}</request>"
+    return system, f"<request>{_dump(payload)}</request>"
 
 
 def text_prompt(req: TextRequest) -> tuple[str, str]:
@@ -53,7 +63,7 @@ def text_prompt(req: TextRequest) -> tuple[str, str]:
         "kind": req.kind, "topic": req.topic, "details": req.details, "audience": req.audience,
         "platform": req.platform, "style": req.style, "number_of_variants": req.variants,
     }
-    return system, f"<request>{json.dumps(payload, ensure_ascii=False)}</request>"
+    return system, f"<request>{_dump(payload)}</request>"
 
 
 REPLY_TONES = {
@@ -75,5 +85,5 @@ def reply_prompt(info: str, history: list[tuple[str, str]], message: str, tone: 
         'Respond with ONE JSON object only: {"can_answer": true or false, "reply": str}'
     ) + REPLY_TONES.get(tone, "")
     conversation = {"earlier": [{"from": who, "text": text} for who, text in history], "new_message": message}
-    return system, (f"<owner_info>\n{info}\n</owner_info>\n"
-                    f"<conversation>{json.dumps(conversation, ensure_ascii=False)}</conversation>")
+    return system, (f"<owner_info>\n{_fenced(info)}\n</owner_info>\n"
+                    f"<conversation>{_dump(conversation)}</conversation>")

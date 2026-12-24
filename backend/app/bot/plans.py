@@ -11,7 +11,7 @@ from app.bot.texts import t
 from app.repositories import UserRecord
 
 # "pro" is the single plan sold before the tiers: it keeps every feature until it expires
-RANK = {"free": 0, "start": 1, "plus": 2, "pro": 3, "business": 3}
+RANK = {"free": 0, "start": 1, "plus": 2, "pro": 3, "business": 4}  # business is above the legacy pro plan
 SOLD = ("start", "plus", "business")
 NAMES = {"free": "Free", "start": "Start", "plus": "Pro", "pro": "Premium", "business": "Business"}
 NEEDS = {"name": 2, "bio": 2, "photo": 2, "biotime": 2, "profile": 2, "groups": 3}  # everything else paid: 1
@@ -68,17 +68,19 @@ class PlanFeatures:
         elif RANK[plan] < RANK[old]:  # keep the better plan, only extend it
             plan = old
         await self.services.usage.set_plan(user.id, plan, now + left + timedelta(days=days))
-        self.services.save()
-        self.services.flush()
+        self.flush()  # money-related: written before anything is confirmed to the user
 
     async def start_trial(self, user: UserRecord) -> list:
         from app.bot.assistant import Out
 
         lang, tg = user.language_code, user.telegram_id
         used = self.store.growth.setdefault("trials", [])
-        if tg in used or await self.level(user):
+        if tg in used:
             return [Out(tg, t(lang, "expired"))]
-        used.append(tg)
+        used.append(tg)  # claimed before any await, so two quick taps cannot both get the trial
+        if await self.level(user):
+            used.remove(tg)
+            return [Out(tg, t(lang, "expired"))]
         await self.activate(user, "plus", TRIAL_DAYS)
         return [Out(tg, t(lang, "plan_on", name=NAMES["plus"], days=TRIAL_DAYS), menu=lang)]
 
@@ -89,9 +91,10 @@ class PlanFeatures:
         promo = self.store.growth.get("promos", {}).get(raw.strip().upper())
         if not promo or tg in promo["used"] or len(promo["used"]) >= promo["uses"]:
             return [Out(tg, t(lang, "promo_bad"))]
+        promo["used"].append(tg)  # claimed before the await, so the use limit cannot be overrun
         if not await self.can_take(user, promo["plan"]):
+            promo["used"].remove(tg)
             return [Out(tg, t(lang, "higher_active"))]
-        promo["used"].append(tg)
         await self.activate(user, promo["plan"], promo["days"])
         return [Out(tg, t(lang, "plan_on", name=NAMES[promo["plan"]], days=promo["days"]), menu=lang)]
 

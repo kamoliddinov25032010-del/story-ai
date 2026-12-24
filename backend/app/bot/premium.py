@@ -111,6 +111,7 @@ class PremiumFeatures:
                 return say("biotime_usage", limit=BIO_MAX)
             setattr(owner, "bio_work" if which == "work" else "bio_off", text)
             owner.bio_applied = ""
+            owner.rotate_hours = 0  # one bio automation at a time: the time-of-day bio replaces the rotation
             if owner.work_start < 0 or "bio" not in owner.rights:
                 return say("biotime_needs")
             return say("saved")
@@ -177,6 +178,11 @@ class PremiumFeatures:
         """Keep the per-customer dictionaries from growing forever on a long-running bot."""
         from app.bot.assistant import IDLE_PRUNE_SECONDS
 
+        from app.bot.moderation import FLOOD_SECONDS
+
+        for key, hits in list(self._flood.items()):
+            if not hits or self._clock() - hits[-1] > FLOOD_SECONDS:
+                del self._flood[key]
         cutoff = self._clock() - IDLE_PRUNE_SECONDS
         for key, seen in list(self._seen.items()):
             if seen < cutoff and self._paused.get(key, 0) <= self._clock():

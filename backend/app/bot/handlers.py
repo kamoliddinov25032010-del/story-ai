@@ -111,6 +111,8 @@ async def _moderate(bot: Bot, out: Out, assistant: Assistant | None) -> None:
             await bot.pin_chat_message(out.chat_id, args[0])
         elif kind == "edit":
             await bot.edit_message_text(text=out.text, chat_id=out.chat_id, message_id=args[0])
+        elif kind == "leave":
+            await bot.leave_chat(out.chat_id)
         elif kind == "post":
             sent = await bot.send_message(out.chat_id, out.text)
             group = assistant.store.groups.get(out.chat_id) if assistant else None
@@ -125,8 +127,31 @@ async def _moderate(bot: Bot, out: Out, assistant: Assistant | None) -> None:
             log.info("could not tell owner=%s", out.actor)
 
 
+async def _refund(bot: Bot, out: Out, assistant: Assistant | None) -> None:
+    """Return Telegram Stars, then revoke the plan. The plan stays if Telegram refuses."""
+    _, user_id, charge_id = out.mod
+    try:
+        await bot.refund_star_payment(user_id=user_id, telegram_payment_charge_id=charge_id)
+    except Exception:
+        log.exception("star refund failed user=%s", user_id)
+        await bot.send_message(out.actor, out.fail)
+        return
+    if assistant is None:
+        return
+    record = await assistant.services.users.get_by_telegram_id(user_id)
+    if record is not None:
+        await assistant.services.usage.set_plan(record.id, "free", None)
+    for entry in assistant.store.payment_log:
+        if entry.get("charge") == charge_id:
+            entry["refunded"] = True
+    assistant.flush()
+
+
 async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) -> None:
     for out in outs:
+        if out.mod and out.mod[0] == "refund":
+            await _refund(bot, out, assistant)
+            continue
         if out.mod:
             await _moderate(bot, out, assistant)
             continue
@@ -185,8 +210,8 @@ async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
     outs = await assistant.on_customer_message(
         connection_id, message.chat.id, sender.id, sender.full_name, message.text or message.caption or "",
         by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds)
-    await send(bot, outs)
     assistant.save()
+    await send(bot, outs)
 
 
 @router.pre_checkout_query()
@@ -206,7 +231,7 @@ async def on_paid(message: Message, bot: Bot, assistant: Assistant):
     plan = payment.invoice_payload.removeprefix(PAYLOAD)
     outs = await assistant.grant_premium(user, payment.telegram_payment_charge_id,
                                          plan if plan in SOLD else "pro", payment.total_amount)
-    assistant.save()  # before the confirmation: the purchase must not be lost
+    assistant.flush()  # before the confirmation: the purchase must not be lost
     await send(bot, outs)
 
 
@@ -215,8 +240,8 @@ async def on_photo(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    await send(bot, await assistant.on_photo(user, message.photo[-1].file_id))
     assistant.save()
+    await send(bot, await assistant.on_photo(user, message.photo[-1].file_id))
 
 
 @router.message()
@@ -224,8 +249,8 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    await send(bot, await assistant.on_text(user, message.text or ""), assistant)
     assistant.save()
+    await send(bot, await assistant.on_text(user, message.text or ""), assistant)
 
 
 # screens that open one from another: the next one takes the place of the previous message
@@ -262,9 +287,9 @@ async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
         return
     data = callback.data or ""
     outs = await assistant.on_button(user, data)
+    assistant.save()
     if not await _replace_panel(callback, data, outs):
         await send(bot, outs, assistant)
-    assistant.save()
 
 
 @router.errors()
@@ -300,8 +325,8 @@ async def _enforce(bot: Bot, message: Message, assistant: Assistant, sender, tex
     kind = assistant.violation(group, sender.id, text, edited)
     if not kind or await _is_admin(bot, message.chat.id, sender.id):  # admins are never punished
         return False
-    await send(bot, await assistant.punish(group, message.message_id, sender.id, sender.full_name, kind), assistant)
     assistant.save()
+    await send(bot, await assistant.punish(group, message.message_id, sender.id, sender.full_name, kind), assistant)
     return True
 
 
@@ -332,10 +357,10 @@ async def on_group_message(message: Message, bot: Bot, assistant: Assistant):
     # anonymous admins, channel posts and other bots are not answered
     if sender is None or sender.is_bot or message.sender_chat or message.is_automatic_forward:
         return
-    me = await bot.me()
     text = message.text or message.caption or ""
     words = text.split()
-    if words and words[0].casefold() in ("/connect", f"/connect@{me.username}".casefold()):
+    me_name = assistant.bot_username
+    if words and words[0].casefold() in ("/connect", f"/connect@{me_name}".casefold()):
         member = await bot.get_chat_member(message.chat.id, sender.id)
         if member.status in ("creator", "administrator"):
             user = await assistant.services.users.upsert_from_telegram(_tg_user(sender))
@@ -348,9 +373,9 @@ async def on_group_message(message: Message, bot: Bot, assistant: Assistant):
     if text.startswith("/"):
         return
     replied = message.reply_to_message
-    addressed = f"@{me.username}".casefold() in text.casefold() or bool(
-        replied and replied.from_user and replied.from_user.id == me.id)
+    addressed = f"@{me_name}".casefold() in text.casefold() or bool(
+        replied and replied.from_user and replied.from_user.id == assistant.bot_id)
     outs = await assistant.on_group_message(message.chat.id, message.message_id, sender.id, sender.full_name,
                                             text, addressed)
-    await send(bot, outs)
     assistant.save()
+    await send(bot, outs)

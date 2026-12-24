@@ -11,7 +11,7 @@ from typing import Awaitable, Callable
 
 from app.bot.fun_texts import FUN_TEXTS
 from app.bot.texts import t
-from app.errors import QuotaExceeded, ServiceUnavailable
+from app.errors import QuotaExceeded
 
 log = logging.getLogger("storyai.fun")
 
@@ -33,7 +33,7 @@ QUIZ: tuple[tuple[str, tuple[str, ...], int], ...] = (
     ("Bir kilometrda necha metr bor?", ("100", "10", "1000", "10000"), 2),
     ("Quyosh tizimidagi eng katta sayyora qaysi?", ("Mars", "Yer", "Saturn", "Yupiter"), 3),
     ("Odam skeletida taxminan necha suyak bor?", ("106", "206", "306", "156"), 1),
-    ("Amir Temur qaysi davlatning asoschisi?", ("Xorazm", "Temuriylar", "Buyuk Mo'g'ullar", "Saljuqiylar"), 1),
+    ("Amir Temur poytaxt qilib qaysi shaharni tanlagan?", ("Samarqand", "Buxoro", "Xiva", "Toshkent"), 0),
 )
 
 
@@ -95,8 +95,9 @@ class FunFeatures:
         history = self._chat_history(tg)
         try:
             reply = await self.services.ai.generate_chat(list(history), text)
-        except ServiceUnavailable:
+        except Exception:  # ServiceUnavailable or a bug: the user is not charged either way
             await self.services.usage.refund(user.id, "chat")
+            log.exception("chat failed user=%s", tg)
             return [Out(tg, t(lang, "chat_unavailable"), menu=lang)]
         history.append(("user", text))
         history.append(("bot", reply))

@@ -18,7 +18,7 @@ FAQ_TOPICS: dict[str, tuple[str, ...]] = {
 }
 
 # Owner-only commands. Non-admins get the normal help text, so the commands stay hidden.
-ADMIN_COMMANDS = frozenset({"admin", "stats", "users", "grant", "revoke", "ban", "unban", "feedbacks", "payments"})
+ADMIN_COMMANDS = frozenset({"admin", "stats", "users", "grant", "revoke", "refund", "ban", "unban", "feedbacks", "payments"})
 
 FEEDBACK_MAX_CHARS = 1000
 FEEDBACK_KEEP = 500

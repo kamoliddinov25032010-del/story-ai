@@ -2,9 +2,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+log = logging.getLogger("storyai.store")
+WRITE_INTERVAL_SECONDS = 5.0
 
 
 @dataclass
@@ -86,7 +91,9 @@ class AssistantStore:
         self.payments: set[str] = set()
         self.drafts: dict[str, Draft] = {}  # pending replies waiting for the owner's "send"
         self.feedback: list[dict] = []  # {telegram_id, name, text, at}
-        self.payment_log: list[dict] = []  # {telegram_id, stars, days, source, at}
+        self.payment_log: list[dict] = []  # {telegram_id, stars, days, source, at, charge}
+        self._dirty = False
+        self._last_write = float("-inf")
         if self._path and self._path.exists():
             data = json.loads(self._path.read_text(encoding="utf-8"))
             self.owners = {row["telegram_id"]: Owner(**row) for row in data["owners"]}
@@ -104,14 +111,28 @@ class AssistantStore:
         return next((o for o in self.owners.values() if o.connection_id == connection_id), None)
 
     def save(self) -> None:
-        if not self._path:
+        """Throttled: the whole file is rewritten at most every WRITE_INTERVAL_SECONDS. Call flush() for a hard write."""
+        self._dirty = True
+        if time.monotonic() - self._last_write >= WRITE_INTERVAL_SECONDS:
+            self.flush()
+
+    def flush(self) -> None:
+        """Write now if anything changed (payments, shutdown, the periodic tick)."""
+        if not self._path or not self._dirty:
             return
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"owners": [asdict(o) for o in self.owners.values()],
-                                   "payments": sorted(self.payments),
-                                   "groups": [asdict(g) for g in self.groups.values()],
-                                   "drafts": {k: asdict(d) for k, d in self.drafts.items()},
-                                   "feedback": self.feedback, "growth": self.growth, "payment_log": self.payment_log},
-                                  ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self._path)
+        self._dirty = False
+        self._last_write = time.monotonic()
+        data = json.dumps({"owners": [asdict(o) for o in self.owners.values()],
+                           "payments": sorted(self.payments),
+                           "groups": [asdict(g) for g in self.groups.values()],
+                           "drafts": {k: asdict(d) for k, d in self.drafts.items()},
+                           "feedback": self.feedback, "growth": self.growth, "payment_log": self.payment_log},
+                          ensure_ascii=False)
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(data, encoding="utf-8")
+            os.replace(tmp, self._path)
+        except OSError:
+            self._dirty = True
+            log.exception("could not save %s", self._path)

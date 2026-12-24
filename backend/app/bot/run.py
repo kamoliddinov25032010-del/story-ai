@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import signal
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
@@ -27,8 +28,8 @@ async def scheduler(bot: Bot, assistant: Assistant) -> None:
         await asyncio.sleep(60)
         try:
             outs = await assistant.tick()
-            assistant.save()
-            assistant.services.flush()
+            assistant.save()  # the tick changes state too (reminders, rotations, reports)
+            assistant.flush()  # the safety net for everything still unsaved
             for out in outs:  # one blocked chat must not stop the others
                 try:
                     await send(bot, [out], assistant)
@@ -56,20 +57,30 @@ async def main() -> None:
     dp = Dispatcher()
     assistant = dp["assistant"] = Assistant(services, settings, store)
     dp.include_routers(router, groups)
-    assistant.bot_username = (await bot.me()).username or ""
+    me = await bot.me()  # fetched once: group messages need the bot's name and id, not an API call each
+    assistant.bot_username, assistant.bot_id = me.username or "", me.id
     await bot.delete_webhook()  # polling does not work while a webhook is set
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
     await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
     task = asyncio.create_task(scheduler(bot, assistant))
+    # Railway stops a container with SIGTERM: cancel this coroutine so the finally block below saves the data
+    loop, main_task = asyncio.get_running_loop(), asyncio.current_task()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, main_task.cancel)
+        except (NotImplementedError, RuntimeError):  # not available on this platform
+            pass
     try:
         await dp.start_polling(bot)
     finally:
         task.cancel()
-        services.flush()
-        store.save()
+        assistant.flush()  # synchronous first: data is on disk even if the awaits below fail
         await services.ai.aclose()
         await bot.session.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except asyncio.CancelledError:  # a stop signal: the data was already saved in main()'s finally block
+        pass

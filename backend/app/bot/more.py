@@ -87,8 +87,12 @@ class MoreFeatures:
 
     # ------------------------------------------------------------ admin messaging
     async def recipients(self) -> list[int]:
+        """Real users only: people who connected a business account, filled in their info or have a group."""
+        groups = {g.owner_id for g in self.store.groups.values()}
         ids = []
-        for telegram_id in list(self.store.owners):
+        for telegram_id, owner in list(self.store.owners.items()):
+            if not (owner.connection_id or owner.info or telegram_id in groups):
+                continue  # someone who only pressed a button once is not a broadcast target
             record = await self.services.users.get_by_telegram_id(telegram_id)
             if record and not record.is_banned:
                 ids.append(telegram_id)

@@ -120,7 +120,7 @@ def test_broadcast_needs_admin_and_one_confirmation(tmp_path):
     async def go():
         bot = make(tmp_path)
         customer, admin = await user_of(bot, CUSTOMER), await user_of(bot, ADMIN)
-        bot.store.owner(CUSTOMER)
+        bot.store.owner(CUSTOMER).info = "Biz ta'lim markazimiz, narxlar oylik 400 000 so'm."  # a real user, not a button-presser
         assert not (await bot.on_button(customer, "a:broadcast"))[0].broadcast
         await bot.on_button(admin, "a:broadcast")
         await bot.on_text(admin, "Yangilik")

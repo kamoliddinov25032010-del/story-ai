@@ -41,6 +41,7 @@ CUSTOMER_WINDOW_SECONDS = 3600
 REPLY_MAX_CHARS = 1000
 IDLE_PRUNE_SECONDS = 24 * 3600
 LINK = re.compile(r"(https?://|www\.|t\.me/|@\w{5,})", re.IGNORECASE)
+NUMBER = re.compile(r"\d+(?:[ .,']\d{3})*")  # "400 000", "29,900", "2026"; hours like 9:00 are split
 
 
 @dataclass
@@ -73,6 +74,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._section: dict[int, str] = {}  # the keyboard layer each owner is in
         self._flood: dict = {}
         self.bot_username = ""  # set at startup, for the add-to-group link
+        self.bot_id = 0  # set at startup, to recognise replies to the bot in groups
         self._pending: dict[int, tuple[str, str]] = {}  # value a button asked the owner to type
         self._waiting_photo: set[int] = set()
         self.services, self.settings, self.store, self._clock = services, settings, store, clock
@@ -92,8 +94,14 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         return self.store.drafts
 
     def save(self) -> None:
+        """Ordinary change: written at most every few seconds (see the scheduler for the rest)."""
         self.services.save()
         self.store.save()
+
+    def flush(self) -> None:
+        """Write everything now. Used for payments, plan changes and shutdown."""
+        self.services.flush()
+        self.store.flush()
 
     # ------------------------------------------------------------ owner's own chat with the bot
     async def on_text(self, user: UserRecord, text: str) -> list[Out]:
@@ -283,7 +291,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         outs = []
         if charge_id not in self.store.payments:  # Telegram may deliver an update twice
             self.store.payments.add(charge_id)
-            self._log_payment(user.telegram_id, stars or self.price(plan), PREMIUM_DAYS, "stars")
+            self._log_payment(user.telegram_id, stars or self.price(plan), PREMIUM_DAYS, "stars", charge=charge_id)
             await self.activate(user, plan, PREMIUM_DAYS)
             outs = await self.reward_referrer(user.telegram_id)
         name = PLAN_NAMES[await self.services.usage.plan_for(user.id)]
@@ -358,7 +366,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             await self.services.usage.refund(user.id, "reply")
             log.exception("reply failed owner=%s", owner.telegram_id)
             return self._notify_once(owner.telegram_id, lang, "ai_down")
-        if self._latest[key] != number:
+        if self._latest[key] != number:  # a newer message arrived meanwhile: this answer is never sent
+            await self.services.usage.refund(user.id, "reply")
             return []
 
         reply = (result.reply or "").strip()
@@ -387,6 +396,12 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return False
         for link in LINK.findall(reply):  # links and handles are allowed only if the owner wrote them
             if link.lower() not in info.lower():
+                return False
+        # prices, phone numbers and hours must come from the owner's text, never from the model's imagination
+        info_digits = re.sub(r"\D", "", info)
+        for number in NUMBER.findall(reply):
+            digits = re.sub(r"\D", "", number)
+            if len(digits) >= 3 and digits not in info_digits:
                 return False
         return True
 
@@ -451,9 +466,10 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         del self.store.feedback[:-FEEDBACK_KEEP]
         return [Out(tg, t(lang, "feedback_thanks"), menu=lang)]
 
-    def _log_payment(self, telegram_id: int, stars: int, days: int, source: str, by: int = 0) -> None:
+    def _log_payment(self, telegram_id: int, stars: int, days: int, source: str, by: int = 0, charge: str = "") -> None:
         self.store.payment_log.append({"telegram_id": telegram_id, "stars": stars, "days": days,
-                                       "source": source, "by": by, "at": datetime.now(timezone.utc).isoformat()})
+                                       "source": source, "by": by, "charge": charge, "refunded": False,
+                                       "at": datetime.now(timezone.utc).isoformat()})
         del self.store.payment_log[:-PAYMENT_LOG_KEEP]
 
     # ------------------------------------------------------------ admin commands (ADMIN_TELEGRAM_IDS only)
@@ -468,7 +484,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         tg = user.telegram_id
         say = lambda text: [Out(tg, text[:4000])]
         usage_help = ("Admin buyruqlari:\n/stats — umumiy holat\n/users — oxirgi 20 foydalanuvchi\n"
-                      "/grant <id> [kun] — Premium berish (standart 30)\n/revoke <id> — Premium olib tashlash\n"
+                      "/grant <id> [kun] [plan] — Premium berish (standart 30)\n/revoke <id> — Premium olib tashlash\n"
+                      "/refund <id> — oxirgi Stars to'lovini qaytarish\n"
                       "/ban <id> · /unban <id> — bloklash\n/feedbacks — oxirgi fikrlar\n/payments — oxirgi to'lovlar")
         users, usage = self.services.users, self.services.usage
 
@@ -512,14 +529,16 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 return say(f"Foydalanuvchi topilmadi: {target}")
             if action == "grant":
                 parts = arg.split()
-                days = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else PREMIUM_DAYS
+                raw_days = parts[1] if len(parts) > 1 else str(PREMIUM_DAYS)
+                if not raw_days.isdecimal():  # a typo must not silently mean "30 days"
+                    return say("Kun raqam bo'lishi kerak: /grant <id> [kun] [plan]")
+                days = int(raw_days)
                 if not 1 <= days <= 365:
                     return say("Kun 1 dan 365 gacha bo'lishi kerak")
                 plan = parts[2] if len(parts) > 2 and parts[2] in SOLD else "pro"
                 await usage.set_plan(record.id, plan, datetime.now(timezone.utc) + timedelta(days=days))
                 self._log_payment(target, 0, days, f"admin:{tg}", by=tg)
-                self.services.save()
-                self.services.flush()
+                self.flush()  # a paid-for or granted plan is written at once
                 return say(f"✅ {target} ga {days} kunlik Premium berildi")
             if action == "revoke":
                 await usage.set_plan(record.id, "free", None)
@@ -529,6 +548,21 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             ok = await users.set_banned(target, action == "ban")
             return say(("🚫 bloklandi" if action == "ban" else "✅ blokdan chiqarildi") if ok else "Topilmadi")
 
+        if action == "refund":
+            found = await self._target_user(arg)
+            if found is None:
+                return say("Foydalanish: /refund <telegram_id>")
+            target, record = found
+            payment = next((p for p in reversed(self.store.payment_log)
+                            if p["telegram_id"] == target and p.get("charge") and p.get("stars", 0) > 0), None)
+            if record is None or payment is None:
+                return say("Qaytariladigan Stars to'lovi topilmadi")
+            if payment.get("refunded"):
+                return say("Bu to'lov allaqachon qaytarilgan")
+            # the refund itself runs in the bot layer; the plan is revoked only after Telegram confirms it
+            return [Out(tg, "", mod=("refund", target, payment["charge"]), actor=tg,
+                        fail=f"❌ {target} uchun Stars qaytarilmadi. Keyinroq qayta urinib ko'ring."),
+                    Out(tg, f"↩️ {target} uchun {payment['stars']} ⭐ qaytarish yuborildi")]
         if action == "feedbacks":
             rows = [f"{f['at'][:16]} {f['name']} ({f['telegram_id']}):\n{f['text']}" for f in self.store.feedback[-10:]]
             return say("\n\n".join(reversed(rows)) or "Fikrlar yo'q")

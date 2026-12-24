@@ -58,7 +58,6 @@ class Settings:
     allowed_origins: list[str] = field(default_factory=list)
 
     telegram_bot_token: str = ""
-    mini_app_url: str = ""
     init_data_max_age_seconds: int = 3600
 
     session_secret: str = ""
@@ -70,7 +69,6 @@ class Settings:
 
     supabase_url: str = ""
     supabase_service_role_key: str = ""
-    redis_url: str = ""
 
     text_provider: str = ""
     text_provider_base_url: str = ""
@@ -93,10 +91,6 @@ class Settings:
     premium_stars: int = 150  # price of 30 days, in Telegram Stars
     support_username: str = ""  # shown in /paysupport
     reply_delay_seconds: float = 5.0  # wait for the customer to finish typing
-
-    # Proposed TEST prices (UZS per month), configurable. Not market-validated.
-    pro_price_uzs: int = 29900
-    business_price_uzs: int = 79900
 
     @property
     def is_production(self) -> bool:
@@ -136,7 +130,6 @@ class Settings:
             log_level=e.get("LOG_LEVEL", "INFO"),
             allowed_origins=_csv(e.get("ALLOWED_ORIGINS")),
             telegram_bot_token=e.get("TELEGRAM_BOT_TOKEN", ""),
-            mini_app_url=e.get("MINI_APP_URL", ""),
             init_data_max_age_seconds=int(e.get("INIT_DATA_MAX_AGE_SECONDS", "3600")),
             session_secret=e.get("SESSION_SECRET", ""),
             session_ttl_seconds=int(e.get("SESSION_TTL_SECONDS", "86400")),
@@ -145,7 +138,6 @@ class Settings:
             auth_rate_limit_per_minute=int(e.get("AUTH_RATE_LIMIT_PER_MINUTE", "10")),
             supabase_url=e.get("SUPABASE_URL", ""),
             supabase_service_role_key=e.get("SUPABASE_SERVICE_ROLE_KEY", ""),
-            redis_url=e.get("REDIS_URL", ""),
             text_provider=e.get("TEXT_PROVIDER", ""),
             text_provider_base_url=e.get("TEXT_PROVIDER_BASE_URL", ""),
             text_provider_model=e.get("TEXT_PROVIDER_MODEL", ""),
@@ -164,8 +156,6 @@ class Settings:
             support_username=e.get("SUPPORT_USERNAME", "").lstrip("@"),
             reply_delay_seconds=float(e.get("REPLY_DELAY_SECONDS", "5")),
             usage_utc_offset_hours=int(e.get("USAGE_UTC_OFFSET_HOURS", "5")),
-            pro_price_uzs=int(e.get("PRO_PRICE_UZS", "29900")),
-            business_price_uzs=int(e.get("BUSINESS_PRICE_UZS", "79900")),
         )
 
 

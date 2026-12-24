@@ -2,7 +2,7 @@
 
 In-memory implementation: correct for a single backend process. When running
 more than one instance on Railway, swap in a Redis-backed limiter that
-implements the same `hit()` signature (REDIS_URL is already in .env.example).
+implements the same `hit()` signature (a REDIS_URL setting would be added with it).
 """
 from __future__ import annotations
 
@@ -21,10 +21,17 @@ class RateLimiter:
         self._clock = clock
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        self._calls = 0
+        self._purge_every = 1024  # keys of idle clients are dropped periodically, so memory stays bounded
 
     def hit(self, key: str) -> None:
         """Record a request for `key`; raise RateLimited when over the limit."""
         now = self._clock()
+        with self._lock:
+            self._calls += 1
+            due = self._calls % self._purge_every == 0
+        if due:
+            self.purge_idle()
         with self._lock:
             q = self._hits[key]
             while q and now - q[0] >= self.window:
@@ -32,8 +39,6 @@ class RateLimiter:
             if len(q) >= self.limit:
                 raise RateLimited(retry_after=int(self.window - (now - q[0])) + 1)
             q.append(now)
-            if not q:  # pragma: no cover
-                del self._hits[key]
 
     def purge_idle(self) -> None:
         """Drop keys with no recent hits so memory stays bounded."""

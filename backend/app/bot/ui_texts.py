@@ -239,7 +239,7 @@ ROWS.update({
     "b_post": ("✍️ E'lon yozish", "✍️ Написать пост", "✍️ Write a post"), "b_edit_post": ("📝 E'lonni tahrirlash", "📝 Изменить пост", "📝 Edit the post"),
     "b_pin": ("📌 E'lonni qadash", "📌 Закрепить пост", "📌 Pin the post"), "b_del_post": ("🗑 E'lonni o'chirish", "🗑 Удалить пост", "🗑 Delete the post"),
     "b_forgive": ("🤝 Ogohlantirishlarni nollash", "🤝 Сбросить предупреждения", "🤝 Reset warnings"), "b_leave": ("❌ Guruhni uzish", "❌ Отключить группу", "❌ Disconnect group"),
-    "confirm_leave": ("«{title}» sozlamalari o'chirilsinmi?", "Удалить настройки «{title}»?", "Delete the settings of «{title}»?"),
+    "confirm_leave": ("Bot «{title}» guruhidan chiqadi va sozlamalar o'chadi. Davom etasizmi?", "Бот выйдет из группы «{title}», настройки будут удалены. Продолжить?", "The bot will leave «{title}» and its settings will be deleted. Continue?"),
     "no_post": ("Avval «✍️ E'lon yozish» orqali e'lon yuboring.", "Сначала отправьте пост.", "Send a post first."),
     "ask_g_words": ("Taqiqlanadigan so'zlarni vergul bilan yozing:", "Слова через запятую:", "Words, separated by commas:"),
     "ask_g_night": ("Tungi vaqtni yozing, masalan 23:00-07:00. Bu vaqtda a'zolar xabari o'chiriladi.", "Напишите время, например 23:00-07:00. Сообщения участников будут удаляться.", "Write the hours, e.g. 23:00-07:00. Members' messages are deleted then."),

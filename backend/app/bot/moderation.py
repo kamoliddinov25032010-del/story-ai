@@ -150,7 +150,9 @@ class ModerationFeatures:
                 return [Out(tg, t(lang, "confirm_leave", title=group.title), buttons=[
                     [(t(lang, "b_yes_delete"), f"g:{group.chat_id}:off:yes")]] + back)]
             del self.store.groups[group.chat_id]
-            return self.groups_panel(tg, lang)
+            # the bot itself leaves the group (performed by the thin layer), then the owner sees the list again
+            leave = Out(group.chat_id, "", mod=("leave",), actor=tg, fail=t(lang, "mod_failed", title=group.title))
+            return [leave] + self.groups_panel(tg, lang)
         elif action in ("words", "night", "welcome", "daily", "post", "edit"):
             if action == "edit" and not group.last_post:
                 return [Out(tg, t(lang, "no_post"), buttons=back)]
