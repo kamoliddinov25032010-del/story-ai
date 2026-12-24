@@ -1,172 +1,321 @@
-"""The detailed guide, one chapter per screen: chapter -> language -> (title, text)."""
+"""The guide: one chapter per button screen. chapter -> language -> (button title, text).
+
+Every chapter exists in every language (tests check this). Texts describe what the code really does:
+keep them in sync when a feature, a limit or a price changes.
+"""
 
 GUIDE: dict[str, dict[str, tuple[str, str]]] = {
     "start": {
-        "uz": ("🚀 Boshlash", """1. Telegram → Sozlamalar → «Chatni avtomatlashtirish» (yoki Telegram Business → Chatbotlar).
-2. Bot username'ini kiriting va «Xabarlarga javob berish»ni yoqing. Profil funksiyalari kerak bo'lsa, ism, bio, rasm va username ruxsatlarini ham yoqing.
-3. Bosh menyu → 📚 Bot bilimi → ma'lumot kiriting.
-4. «🧪 Botni sinab ko'rish» bilan tekshiring.
-5. 🤖 Javob sozlamalari → «📨 Javob berish usuli»ni tanlang.
+        "uz": ("🚀 Boshlash", """Bot 3 qadamda ishlaydi:
 
-«Bu bot Kotib rejimini qo'llamaydi» xatosi chiqsa: @BotFather → botingiz → Bot Settings → Secretary Mode → Turn on."""),
-        "ru": ("🚀 Начало", """1. Telegram → Настройки → «Автоматизация чатов» (или Telegram для бизнеса → Чат-боты).
-2. Добавьте бота и разрешите отвечать. Для профиля включите права на имя, bio, фото и username.
-3. 📚 Что знает бот → заполните информацию.
-4. Проверьте кнопкой «🧪 Проверить бота».
-5. Выберите «📨 Как отвечать».
+1. Telegram → Sozlamalar → Telegram Business → Chatbotlar. Botni tanlang va «Javob berish» ruxsatini bering.
+2. Profil funksiyalari uchun ism, bio, rasm va username ruxsatlarini ham yoqing.
+3. 📚 Bot bilimi bo'limida ma'lumot kiriting (kamida 20 belgi), so'ng 🧪 Botni sinab ko'ring.
 
-Ошибка про режим секретаря: @BotFather → бот → Bot Settings → Secretary Mode → Turn on."""),
-        "en": ("🚀 Getting started", """1. Telegram → Settings → Chat automation (or Telegram Business → Chatbots).
-2. Add the bot and allow replies. For profile features also allow editing name, bio, photo and username.
-3. 📚 Bot knowledge → fill in the information.
-4. Check with «🧪 Test the bot».
-5. Choose «📨 How to reply».
+Keyin 🤖 Javob sozlamalari → 📨 Javob berish usuli bo'limida rejimni tanlang. Boshida «Tasdiqlash» tavsiya etiladi: bot javobni tayyorlaydi, siz yuborasiz.
+
+Xato: «Bu bot Kotib rejimini qo'llamaydi» chiqsa, @BotFather → botingiz → Bot Settings → Secretary Mode → Turn on."""),
+        "ru": ("🚀 Начало", """Бот работает в 3 шага:
+
+1. Telegram → Настройки → Telegram для бизнеса → Чат-боты. Выберите бота и разрешите ответы.
+2. Для функций профиля разрешите также имя, bio, фото и username.
+3. В разделе 📚 Что знает бот заполните информацию (минимум 20 символов), затем нажмите 🧪 Проверить бота.
+
+Потом 🤖 Настройка ответов → 📨 Как отвечать: выберите режим. В начале рекомендуем «С подтверждением»: бот готовит ответ, вы отправляете.
+
+Ошибка «Бот не поддерживает режим секретаря»: @BotFather → бот → Bot Settings → Secretary Mode → Turn on."""),
+        "en": ("🚀 Getting started", """The bot works in 3 steps:
+
+1. Telegram → Settings → Telegram Business → Chatbots. Pick the bot and allow it to reply.
+2. For profile features also allow editing name, bio, photo and username.
+3. In 📚 Bot knowledge enter the information (at least 20 characters), then press 🧪 Test the bot.
+
+Then go to 🤖 Reply settings → 📨 How to reply. We recommend «Approve first» at the start: the bot prepares the reply, you send it.
 
 Secretary Mode error: @BotFather → your bot → Bot Settings → Secretary Mode → Turn on."""),
     },
     "knowledge": {
-        "uz": ("📚 Bot bilimi", """Bot faqat siz yozgan ma'lumotga tayanib javob beradi.
+        "uz": ("📚 Bot bilimi", """Bot faqat siz kiritgan ma'lumotga tayanib javob beradi. Ma'lumotda yo'q narx yoki vaqtni u o'ylab topmaydi.
 
-🧭 Savollar orqali kiritish — 6 ta savol; keraksizini o'tkazib yuborasiz. Eski matn o'rniga yoziladi.
-📝 Ma'lumot yozish — butun matnni bitta xabarda yozasiz. «➕ Qo'shib yozish» davomini qo'shadi, «🗑» o'chiradi.
-🧪 Botni sinab ko'rish — mijoz kabi savol berasiz, javob faqat sizga ko'rinadi (1 limit).
-❔ Narx va manzil javobi (Start) — mavzuni tanlab javob yozasiz.
-⚡ So'zga tayyor javob (Start) — masalan «narx» so'zi kelsa, siz yozgan javob ketadi. AI limiti sarflanmaydi. Ro'yxatdagi 🗑 tugmasi o'chiradi."""),
-        "ru": ("📚 Что знает бот", """Бот отвечает только по вашей информации.
+🧭 Savollar orqali — 6 ta savol: faoliyat, narx, manzil, ish vaqti, aloqa, qo'shimcha. «-» yozsangiz savol o'tkaziladi.
+📝 Ma'lumot yozish — hammasini bitta xabarda yozasiz. Qo'shish uchun ➕ tugmasi.
+🗑 Tozalash — ma'lumotni o'chiradi (tasdiqlash so'raladi).
 
-🧭 Заполнить по вопросам — 6 вопросов, лишние можно пропустить. Заменяет старый текст.
-📝 Написать информацию — весь текст сообщением. «➕ Дописать» добавляет, «🗑» удаляет.
-🧪 Проверить бота — ответ видите только вы (1 из лимита).
-❔ Ответ о цене и адресе (Start) — выберите тему.
-⚡ Ответ на слово (Start) — ваш готовый ответ по ключевому слову, без расхода лимита."""),
-        "en": ("📚 Bot knowledge", """The bot answers only from your information.
+Hajm: Bepul 1500, Start 4000, Pro 8000, Business 16000 belgi.
 
-🧭 Fill in by questions — 6 questions, skip any. Replaces the old text.
-📝 Write information — all of it in one message. «➕ Add more» appends, «🗑» deletes.
-🧪 Test the bot — only you see the answer (uses 1).
-❔ Price and address (Start) — pick a topic and write the answer.
-⚡ Keyword replies (Start) — your own answer for a word; no AI limit used."""),
+❔ Tayyor javoblar (Premium) — narx, manzil, ish vaqti, aloqa, chegirma savollari uchun tayyor javob. Bir marta yozasiz, bot har safar shu javobni beradi.
+⚡ So'zga javob (Premium) — o'zingiz tanlagan so'z bo'yicha javob. Masalan «yo'l» so'zi → «Manzil: Chilonzor, 5-uy».
+
+Yaxshi ma'lumot: qisqa va aniq yozing. Narx, manzil, ish vaqti va aloqa alohida qatorda bo'lsa, bot to'g'ri javob beradi."""),
+        "ru": ("📚 Что знает бот", """Бот отвечает только на основе информации, которую вы ввели. Цену или время, которых нет в тексте, он не придумывает.
+
+🧭 По вопросам — 6 вопросов: деятельность, цены, адрес, часы работы, контакты, дополнительно. «-» пропускает вопрос.
+📝 Написать информацию — всё одним сообщением. Добавить — кнопка ➕.
+🗑 Очистить — удаляет информацию (с подтверждением).
+
+Объём: Бесплатно 1500, Start 4000, Pro 8000, Business 16000 символов.
+
+❔ Готовые ответы (Premium) — ответы на цену, адрес, часы, контакты, скидки. Пишете один раз, бот отвечает так каждый раз.
+⚡ Ответ на слово (Premium) — ответ на выбранное слово. Например, слово «дорога» → «Адрес: Чиланзар, дом 5».
+
+Совет: пишите коротко и по делу. Цена, адрес, часы и контакты на отдельных строках — бот отвечает точнее."""),
+        "en": ("📚 Bot knowledge", """The bot answers only from the information you entered. It does not invent prices or times that are not in the text.
+
+🧭 Fill in by questions — 6 questions: activity, prices, address, hours, contact, extra. Send «-» to skip one.
+📝 Write information — everything in one message. To add more, use ➕.
+🗑 Clear — deletes the information (asks for confirmation).
+
+Size: Free 1500, Start 4000, Pro 8000, Business 16000 characters.
+
+❔ Ready answers (Premium) — answers for price, address, hours, contact and discount questions. Write once, the bot gives that answer every time.
+⚡ Keyword reply (Premium) — an answer for a word you choose. For example «road» → «Address: Chilonzor, building 5».
+
+Tip: write short and clear. Price, address, hours and contacts on separate lines make the answers more accurate."""),
     },
     "replies": {
-        "uz": ("🤖 Javob sozlamalari", """📨 Javob berish usuli: «Avval men tasdiqlayman» — sizga taklif keladi, ✅ bosilsa yuboriladi. «Bot o'zi javob bersin» — darhol. «Javob bermasin» — o'chiq.
-⏸ Botni to'xtatib turish: 1 soat, 3 soat yoki kun oxirigacha; «Davom ettirish» bilan qaytadi.
-🎨 Gapirish uslubi (Start): oddiy, rasmiy, do'stona, qisqa.
-⏰ Ish vaqtini belgilash (Start): vaqtni tanlang, keyin faqat ish vaqtida, faqat undan tashqarida yoki har doim javob berishni belgilang.
+        "uz": ("🤖 Javob sozlamalari", """📨 Javob berish usuli:
+• Tasdiqlash — bot javob tayyorlaydi, siz yuborasiz.
+• Avtomatik — bot o'zi javob beradi.
+• O'chirilgan — bot jim turadi.
 
-Bot javobni bilmasa, savol sizga yuboriladi. O'zingiz yozsangiz, o'sha chatda 10 daqiqa jim turadi. Telegram bot faqat oxirgi 24 soatda yozgan chatlarga javob berishiga ruxsat beradi."""),
-        "ru": ("🤖 Настройка ответов", """📨 Как отвечать: с вашим подтверждением, автоматически или выключено.
-⏸ Остановить на время: 1 час, 3 часа или до конца дня.
-🎨 Стиль (Start): обычный, деловой, дружеский, краткий.
-⏰ Часы работы (Start): задайте время и когда отвечать.
+⏸ Vaqtincha to'xtatish: 1 soat, 3 soat yoki kun oxirigacha. Bot holati ekranida ⏸ 1 soat pauza tugmasi ham bor.
+✍️ Siz o'zingiz yozsangiz, bot shu chatda 10 daqiqa jim turadi.
+🔇 Bitta mijoz bilan o'zingiz gaplashmoqchi bo'lsangiz, draft tugmasidagi 🔇 bilan 24 soat jim qiling.
 
-Если бот не знает ответа, вопрос придёт вам. После вашего ответа он молчит в чате 10 минут. Отвечать можно только в чатах, активных за последние 24 часа."""),
-        "en": ("🤖 Reply settings", """📨 How to reply: you approve first, automatic, or off.
-⏸ Pause: 1 hour, 3 hours or the rest of the day.
-🎨 Tone (Start): normal, formal, friendly, short.
-⏰ Work hours (Start): set them and when to reply.
+🎨 Uslub (Premium): rasmiy, do'stona yoki qisqa.
+⏰ Ish vaqti (Premium): «09:00-18:00» kabi yozing. Keyin javob berish vaqtini tanlang: ish vaqtida yoki undan tashqarida.
 
-Unknown questions come to you. After you reply yourself, the bot is quiet in that chat for 10 minutes. Replies work only in chats active in the last 24 hours."""),
+🛡 Himoya: bitta mijoz bir soatda 10 tadan ko'p AI javob ololmaydi. Bot ma'lumotda yo'q raqam yoki havolani yubormaydi: shunday javob egasiga uzatiladi."""),
+        "ru": ("🤖 Настройка ответов", """📨 Как отвечать:
+• С подтверждением — бот готовит ответ, отправляете вы.
+• Автоматически — бот отвечает сам.
+• Выключено — бот молчит.
+
+⏸ Пауза: 1 час, 3 часа или до конца дня. На экране «Состояние бота» есть кнопка ⏸ Пауза 1 час.
+✍️ Если вы ответили сами, бот молчит в этом чате 10 минут.
+🔇 Хотите сами поговорить с клиентом — нажмите 🔇 на черновике: бот молчит с ним 24 часа.
+
+🎨 Стиль (Premium): деловой, дружеский или краткий.
+⏰ Часы работы (Premium): напишите «09:00-18:00». Затем выберите, отвечать в рабочее время или вне его.
+
+🛡 Защита: один клиент не получит больше 10 ответов ИИ в час. Если в ответе бота есть цена или номер, которых нет в вашей информации, ответ не отправляется, а вопрос передаётся вам."""),
+        "en": ("🤖 Reply settings", """📨 How to reply:
+• Approve first — the bot prepares the reply, you send it.
+• Automatic — the bot replies by itself.
+• Off — the bot stays silent.
+
+⏸ Pause: 1 hour, 3 hours or until the end of the day. The Bot status screen also has a ⏸ Pause 1 hour button.
+✍️ If you reply yourself, the bot stays silent in that chat for 10 minutes.
+🔇 Want to talk to a customer yourself? Press 🔇 on a draft: the bot stays silent with them for 24 hours.
+
+🎨 Tone (Premium): formal, friendly or short.
+⏰ Work hours (Premium): write «09:00-18:00». Then choose whether to reply during or outside working hours.
+
+🛡 Safety: one customer cannot get more than 10 AI replies per hour. If a reply contains a price or number that is not in your information, it is not sent and the question goes to you."""),
+    },
+    "questions": {
+        "uz": ("❓ Savollar va draftlar", """Bot javob bera olmagan savol sizga keladi: «❗ ... ga o'zingiz javob bering».
+
+📝 Javob yozish — shu tugma bilan javobni botdan yozing. U mijozga yuboriladi (biznes chatga yoki guruhga).
+🗑 — savolni ro'yxatdan o'chiradi.
+❓ Javob kutilayotganlar — ✅ Bot holati ekranida ro'yxat (oxirgi 20 ta).
+
+Draft (tasdiqlash rejimida) tugmalari:
+✅ Yuborish — javobni mijozga jo'natadi.
+❌ Bekor — javobni tashlaydi.
+✏️ Tahrirlash — matnni o'zgartirasiz, keyin yuborasiz.
+🔇 24 soat jim — bu mijozga bot 24 soat javob bermaydi.
+
+🔊 Jim chatlar — Bot holati ekranida ro'yxat. Bosib, botni qayta yoqing.
+
+📈 Har kuni 21:00 da (mahalliy vaqt) hisobot keladi: nechta javob berilgani va javobsiz savollar."""),
+        "ru": ("❓ Вопросы и черновики", """Вопрос, на который бот не смог ответить, приходит вам: «❗ ... ответьте сами».
+
+📝 Ответить — кнопка, с которой вы пишете ответ из бота. Он уйдёт клиенту (в бизнес-чат или в группу).
+🗑 — удаляет вопрос из списка.
+❓ Ждут ответа — список на экране состояния (последние 20).
+
+Кнопки черновика (в режиме подтверждения):
+✅ Отправить — ответ уходит клиенту.
+❌ Отмена — ответ отбрасывается.
+✏️ Изменить — правите текст и отправляете.
+🔇 24 часа тишины — бот 24 часа не отвечает этому клиенту.
+
+🔊 Чаты на паузе — список на экране состояния. Нажмите, чтобы включить бота снова.
+
+📈 Каждый день в 21:00 (по местному времени) приходит отчёт: сколько ответов дано и какие вопросы остались без ответа."""),
+        "en": ("❓ Questions and drafts", """A question the bot could not answer comes to you: «❗ ... Please answer yourself».
+
+📝 Reply — a button to write the answer from the bot. It goes to the customer (business chat or group).
+🗑 — removes the question from the list.
+❓ Waiting for an answer — a list on the Bot status screen (last 20).
+
+Draft buttons (approve-first mode):
+✅ Send — the reply goes to the customer.
+❌ Drop — the reply is thrown away.
+✏️ Edit — change the text, then send it.
+🔇 Silent 24h — the bot does not reply to this customer for 24 hours.
+
+🔊 Paused chats — a list on the Bot status screen. Tap one to turn the bot back on.
+
+📈 Every day at 21:00 (local time) you get a report: how many replies were given and which questions are still unanswered."""),
     },
     "plans": {
-        "uz": ("⭐ Tariflar", """Bepul: kuniga 30 javob, 1500 belgi ma'lumot.
-🟢 Start: 150 javob, 4000 belgi; tayyor javoblar, ish vaqti, uslub, hisobot.
-🔵 Pro: 500 javob, 8000 belgi; Start + profil.
-🟣 Business: 2000 javob, 16000 belgi; Pro + guruhlar.
+        "uz": ("💎 Tariflar", """Tariflar (30 kun):
+⭐ Start — 75 ⭐
+⭐ Pro — 150 ⭐
+⭐ Business — 400 ⭐
+Narxlar o'zgarishi mumkin. Sotib olish: /premium. To'lov Telegram Stars bilan, tarif to'lovdan keyin darhol yoqiladi.
 
-Narxlar «⭐ Tariflar» tugmasida. U yerda 3 kunlik bepul sinov (bir marta) va promokod ham bor. Yuqori tarifga o'tsangiz, qolgan kunlar narxga qarab hisoblab qo'shiladi.
-🎁 Do'stni taklif qilish: do'stingiz birinchi marta sotib olsa, sizga 7 kun qo'shiladi.
-Tarif tugashidan 3 kun oldin eslatma keladi."""),
-        "ru": ("⭐ Тарифы", """Бесплатно: 30 ответов в день, 1500 символов.
-🟢 Start: 150 ответов, 4000; быстрые ответы, часы, стиль, отчёт.
-🔵 Pro: 500, 8000; Start + профиль.
-🟣 Business: 2000, 16000; Pro + группы.
+Kunlik javob limiti: Bepul 30, Start 150, Pro 500, Business 2000.
 
-Цены, пробные 3 дня и промокод — в «⭐ Тарифы». При переходе выше остаток пересчитывается по цене.
-🎁 За первую покупку друга вы получите 7 дней. Напоминание приходит за 3 дня до конца."""),
-        "en": ("⭐ Plans", """Free: 30 replies a day, 1500 characters.
-🟢 Start: 150, 4000; keyword replies, hours, tone, report.
-🔵 Pro: 500, 8000; Start + profile.
-🟣 Business: 2000, 16000; Pro + groups.
+🎁 Bepul sinov: bir marta 3 kun Pro.
+👥 Do'st taklif: do'stingiz birinchi marta to'lov qilsa, sizga 7 kun qo'shiladi. Havola: /invite.
+🎟 Promokod: 💎 Premium ekranida «Promokod» tugmasi.
 
-Prices, the 3-day trial and promo codes are under «⭐ Plans». Upgrading converts the time left by price.
-🎁 A friend's first purchase gives you 7 days. A reminder comes 3 days before the end."""),
+Tarif tugashidan 3 kun oldin eslatma keladi. Premium avtomatik uzaymaydi.
+Faol yuqori tarif ustiga pastroq tarif sotib olinmaydi. Tarif o'zgarganda qolgan vaqt hisobga olinadi.
+Pulni qaytarish yoki to'lov savollari: /paysupport."""),
+        "ru": ("💎 Тарифы", """Тарифы (30 дней):
+⭐ Start — 75 ⭐
+⭐ Pro — 150 ⭐
+⭐ Business — 400 ⭐
+Цены могут меняться. Покупка: /premium. Оплата Telegram Stars, тариф включается сразу после оплаты.
+
+Дневной лимит ответов: Бесплатно 30, Start 150, Pro 500, Business 2000.
+
+🎁 Пробный период: один раз 3 дня Pro.
+👥 Пригласите друга: если он впервые оплатит тариф, вам добавят 7 дней. Ссылка: /invite.
+🎟 Промокод: кнопка «Промокод» на экране 💎 Премиум.
+
+За 3 дня до конца тарифа придёт напоминание. Премиум не продлевается автоматически.
+Нельзя купить более низкий тариф поверх действующего высокого. При смене тарифа оставшееся время учитывается.
+Возврат и вопросы об оплате: /paysupport."""),
+        "en": ("💎 Plans", """Plans (30 days):
+⭐ Start — 75 ⭐
+⭐ Pro — 150 ⭐
+⭐ Business — 400 ⭐
+Prices may change. Buy with /premium. Paid in Telegram Stars; the plan is switched on right after payment.
+
+Daily reply limit: Free 30, Start 150, Pro 500, Business 2000.
+
+🎁 Free trial: once, 3 days of Pro.
+👥 Invite a friend: when a friend pays for the first time, you get 7 days. Your link: /invite.
+🎟 Promo code: the «Promo code» button on the 💎 Premium screen.
+
+A reminder comes 3 days before the plan ends. Premium does not renew by itself.
+A lower plan cannot be bought over an active higher one. When the plan changes, the remaining time is counted.
+Refunds and payment questions: /paysupport."""),
     },
     "profile": {
-        "uz": ("👤 Profil (Pro)", """«👤 Profilni o'zgartirish» tugmasi. Har bir amal uchun Telegram'da shu ruxsat yoqilgan bo'lishi kerak.
+        "uz": ("👤 Profil", """Profil funksiyalari (Pro va yuqori) Telegram'da berilgan ruxsatlarga bog'liq: ism, bio, rasm, username.
 
-✏️ Ism, 📄 Bio, 🖼 Rasm qo'yish, 🚮 Rasmni olib tashlash, 🔗 Username.
-💾 Shablonlar: «Ta'tilda», «Ishda» kabi 6 tagacha ism+bio; bir bosishda qo'llanadi va avtomatik ism/bio almashishini to'xtatadi.
-🔄 Bio navbati: 10 tagacha bio har 1, 3, 6 yoki 24 soatda almashadi.
-🕒 Bio, 🪪 Ism, 🌗 Rasm o'zi almashsin: ish vaqtida bir xil, ishdan keyin boshqa. Avval «⏰ Ish vaqti»ni kiriting.
+✏️ Ism, bio, rasm, username — tugma bosing va yangi qiymatni yozing. Rasmni 🚮 bilan olib tashlash mumkin.
+💾 Shablonlar — ism, familiya va bioni saqlab, bir bosishda qo'llang (6 tagacha).
+🔄 Bio navbati — ro'yxatdagi bio'lar belgilangan soatda almashadi (1, 3, 6 yoki 24 soat).
+🌗 Ish vaqtida / bo'sh vaqtida — ism, rasm va bio ish vaqtiga qarab o'zi almashadi. Avval ⏰ Ish vaqtini belgilang.
 
-Telegram profilni juda tez-tez o'zgartirishni cheklashi mumkin."""),
-        "ru": ("👤 Профиль (Pro)", """Кнопка «👤 Изменить профиль». Для каждого действия нужно право в Telegram.
+Chegaralar: bio 140 belgi, ism 64 belgi. Qiymat qabul qilinmasa, bot sababini aytadi."""),
+        "ru": ("👤 Профиль", """Функции профиля (Pro и выше) зависят от прав, выданных в Telegram: имя, bio, фото, username.
 
-✏️ Имя, 📄 Bio, 🖼 Фото, 🚮 Убрать фото, 🔗 Username.
-💾 Шаблоны: до 6 наборов имя+bio, применяются одним нажатием и останавливают авто-смену имени и bio.
-🔄 Ротация bio: до 10 вариантов каждые 1, 3, 6 или 24 часа.
-🕒 Bio, 🪪 имя, 🌗 фото по расписанию: в работе и после. Сначала задайте часы работы.
+✏️ Имя, bio, фото, username — нажмите кнопку и напишите новое значение. Фото удаляется кнопкой 🚮.
+💾 Шаблоны — сохраняйте имя, фамилию и bio и применяйте в одно нажатие (до 6).
+🔄 Ротация bio — bio из списка меняется в заданный интервал (1, 3, 6 или 24 часа).
+🌗 В рабочее / нерабочее время — имя, фото и bio меняются сами по часам работы. Сначала задайте ⏰ Часы работы.
 
-Telegram может ограничивать слишком частые изменения."""),
-        "en": ("👤 Profile (Pro)", """Button «👤 Edit my profile». Each action needs its permission in Telegram.
+Ограничения: bio до 140 символов, имя до 64. Если значение не подходит, бот скажет почему."""),
+        "en": ("👤 Profile", """Profile features (Pro and up) depend on the rights you gave in Telegram: name, bio, photo, username.
 
-✏️ Name, 📄 Bio, 🖼 Photo, 🚮 Remove photo, 🔗 Username.
-💾 Templates: up to 6 name+bio sets, one press applies one and stops automatic name/bio changes.
-🔄 Rotating bio: up to 10, every 1, 3, 6 or 24 hours.
-🕒 Bio, 🪪 name, 🌗 photo on schedule: at work and after. Set work hours first.
+✏️ Name, bio, photo, username — press the button and type the new value. Remove the photo with 🚮.
+💾 Templates — save first name, last name and bio, apply in one tap (up to 6).
+🔄 Rotating bio — bios from your list change every 1, 3, 6 or 24 hours.
+🌗 Work / off hours — name, photo and bio switch by themselves with your working hours. Set ⏰ Work hours first.
 
-Telegram may limit very frequent changes."""),
+Limits: bio up to 140 characters, name up to 64. If a value is rejected, the bot tells you why."""),
     },
     "groups": {
-        "uz": ("👥 Guruhlar (Business)", """Ulash: «👥 Guruhda javob berish» → «➕ Botni guruhga qo'shish» → botni admin qiling (xabar o'chirish, a'zolarni cheklash, qadash). Keyin ro'yxatdan guruhni bosing. Qo'shilmasa, guruhda /connect yozing.
+        "uz": ("👥 Guruhlar (Premium)", """Botni guruhga qo'shing, so'ng guruhda /connect yozing (faqat admin). Guruh sozlamalar ro'yxatiga tushadi.
 
-💬 Javoblar: murojaat qilinganda / har bir xabar / o'chiq. Tasdiqlashsiz yuboriladi.
-✅ So'kinish: xabar o'chadi, 3-ogohlantirishda 60 daqiqa cheklov. O'z so'zlaringizni 🚫 orqali qo'shing.
-✅ Havola: havola va @username o'chadi.
-✅ Spam: 10 soniyada 6 xabar — 10 daqiqa cheklov.
-✅ Kirdi-chiqdi xabarlarini tozalash.
-🌙 Tungi rejim, 👋 Kutib olish ({{ism}}), 📅 Kunlik e'lon.
-✍️ E'lon yozish, 📝 tahrirlash, 📌 qadash, 🗑 o'chirish (oxirgi e'lon).
-🤝 Ogohlantirishlarni nollash.
+💬 Javob rejimi: faqat «@bot» deyilganda, har bir xabarda yoki o'chirilgan.
+🛡 Moderatsiya: so'kinish ro'yxati (o'zingiz so'zlarni qo'shasiz), havola taqiqi, flood (10 soniyada 6 xabar → 10 daqiqa jim), kirish-chiqish xabarlarini tozalash.
+⚠️ Ogohlantirish: 3 marta → 60 daqiqa jim. 🤝 bilan ogohlantirishlarni nollash.
+🌙 Tungi rejim: belgilangan soatlarda spamni o'chiradi.
+👋 Xush kelibsiz: yangi a'zolarga matn ({ism} o'rniga ismlari yoziladi).
+📅 Kunlik post: belgilangan vaqtda matn yuboradi.
+✍️ Post, ✏️ Tahrir, 📌 Pin, 🗑 O'chirish — oxirgi post bilan ishlaydi.
+❌ Guruhni uzish — bot guruhdan chiqadi.
 
-Adminlar jazolanmaydi. Moderatsiya siz guruhda admin bo'lsangizgina ishlaydi. Avtomatik filtr xato qilishi mumkin. Kanal izohlari uchun botni muhokama guruhiga qo'shing.""".replace("{{ism}}", "{ism}")),
-        "ru": ("👥 Группы (Business)", """«👥 Ответы в группах» → добавьте бота и сделайте админом (удаление, ограничение, закрепление). Затем нажмите на группу. Если не появилась, напишите в группе /connect.
+Bot guruhda admin bo'lishi kerak (xabar o'chirish, muzlatish va pin uchun)."""),
+        "ru": ("👥 Группы (Premium)", """Добавьте бота в группу и напишите там /connect (только админ). Группа появится в ваших настройках.
 
-💬 Ответы: по обращению / на всё / выкл.
-✅ Анти-мат: удаление, на 3-м предупреждении мут 60 мин. Свои слова — 🚫.
-✅ Анти-ссылки. ✅ Анти-флуд: 6 сообщений за 10 с — мут 10 мин.
-✅ Чистка входа/выхода.
-🌙 Ночной режим, 👋 Приветствие ({ism}), 📅 Ежедневный пост.
-✍️ Пост, 📝 изменить, 📌 закрепить, 🗑 удалить. 🤝 Сброс предупреждений.
+💬 Режим ответов: только когда пишут «@бот», на каждое сообщение или выключено.
+🛡 Модерация: список запрещённых слов (добавляете сами), запрет ссылок, флуд (6 сообщений за 10 секунд → 10 минут тишины), удаление сообщений о входе и выходе.
+⚠️ Предупреждения: 3 раза → 60 минут тишины. Кнопка 🤝 обнуляет предупреждения.
+🌙 Ночной режим: в заданные часы удаляет спам.
+👋 Приветствие: текст для новых участников ({ism} заменяется на имена).
+📅 Ежедневный пост: публикует текст в заданное время.
+✍️ Пост, ✏️ Изменить, 📌 Закрепить, 🗑 Удалить — работают с последним постом.
+❌ Отключить группу — бот выходит из группы.
 
-Админов бот не наказывает. Модерация работает, пока вы админ группы. Фильтр может ошибаться."""),
-        "en": ("👥 Groups (Business)", """«👥 Group replies» → add the bot and make it admin (delete, restrict, pin). Then press the group. If it is missing, write /connect in the group.
+Бот должен быть админом группы (для удаления, ограничения и закрепления)."""),
+        "en": ("👥 Groups (Premium)", """Add the bot to a group, then type /connect there (admins only). The group appears in your settings.
 
-💬 Answers: when addressed / every message / off.
-✅ Anti-swearing: deletes, 60 min mute on the 3rd warning. Add your words with 🚫.
-✅ Anti-links. ✅ Anti-flood: 6 messages in 10 s means a 10 min mute.
-✅ Clean join/leave messages.
-🌙 Night mode, 👋 Welcome ({ism}), 📅 Daily post.
-✍️ Post, 📝 edit, 📌 pin, 🗑 delete. 🤝 Reset warnings.
+💬 Reply mode: only when «@bot» is mentioned, on every message, or off.
+🛡 Moderation: a word list (you add your own words), link ban, flood (6 messages in 10 seconds → 10 minutes mute), removing join and leave messages.
+⚠️ Warnings: 3 warnings → 60 minutes mute. The 🤝 button resets warnings.
+🌙 Night mode: removes spam during the hours you set.
+👋 Welcome: a text for new members ({ism} is replaced with their names).
+📅 Daily post: publishes a text at a set time.
+✍️ Post, ✏️ Edit, 📌 Pin, 🗑 Delete — work on the last post.
+❌ Disconnect group — the bot leaves the group.
 
-Admins are never punished. Moderation works while you are a group admin. The filter can be wrong."""),
+The bot must be a group admin (to delete messages, restrict users and pin)."""),
     },
-    "stats": {
-        "uz": ("📊 Statistika va yordam", """✅ Bot holati — ulanganmi, rejim, tarif, qolgan limit.
-📈 Bugungi hisobot (Start) — javoblar va javobsiz savollar; 21:00 da o'zi ham keladi.
-🗓 7 kunlik hisobot — kunma-kun javoblar.
-⚙️ Til va yordam: 🌐 til, 💬 taklif va shikoyat, 💳 to'lov muammosi.
+    "extras": {
+        "uz": ("📊 Statistika va qo'shimcha", """📊 Statistika:
+✅ Holat — ulanish, rejim, tarif, qolgan limit, javob kutilayotganlar.
+🗓 7 kunlik hisobot — kunma-kun javoblar soni.
+📈 Kunlik hisobot — har kuni 21:00 da.
 
-Javob kelmasa: 1) ✅ Bot holati; 2) ruxsatlar yoqilganmi; 3) pauza yoki «Javob bermasin» emasmi; 4) ish vaqti cheklovi; 5) kunlik limit."""),
-        "ru": ("📊 Статистика и помощь", """✅ Состояние — подключение, режим, тариф, лимит.
-📈 Отчёт за день (Start), приходит и в 21:00. 🗓 Отчёт за 7 дней.
-⚙️ Язык, отзыв, оплата.
+🎮 Qiziqarli:
+💬 /chat — AI bilan suhbat (kuniga 5 ta, Premium ko'proq). /reset — suhbatni boshidan boshlash.
+🎯 /quiz — kunlik savol. 🏆 /score — ballaringiz.
+💱 /kurs — Markaziy bank kursi (USD, EUR, RUB).
 
-Нет ответа? Проверьте: статус, права, паузу и режим, часы работы, дневной лимит."""),
-        "en": ("📊 Statistics and help", """✅ Status — connection, mode, plan, limit.
-📈 Today's report (Start), also sent at 21:00. 🗓 7-day report.
-⚙️ Language, feedback, payment.
+⚙️ Yordam:
+💡 /feedback — taklif yoki xato haqida yozing, administratorga boradi.
+🌐 ⚙️ Til va yordam bo'limida tilni almashtirish.
 
-No replies? Check status, permissions, pause and mode, work hours, daily limit."""),
+🔒 Maxfiylik: kiritgan ma'lumotingiz va mijoz xabarlari javob yaratish uchun tanlangan AI xizmatiga yuboriladi. Bot ma'lumotni bitta faylda saqlaydi. Administrator faqat ID, tarif va fikrlaringizni ko'radi."""),
+        "ru": ("📊 Статистика и прочее", """📊 Статистика:
+✅ Состояние — подключение, режим, тариф, остаток лимита, вопросы, ждущие ответа.
+🗓 Отчёт за 7 дней — ответы по дням.
+📈 Ежедневный отчёт — каждый день в 21:00.
+
+🎮 Развлечения:
+💬 /chat — разговор с ИИ (5 в день, в Premium больше). /reset — начать разговор заново.
+🎯 /quiz — вопрос дня. 🏆 /score — ваши баллы.
+💱 /kurs — курс Центрального банка (USD, EUR, RUB).
+
+⚙️ Помощь:
+💡 /feedback — предложение или ошибка, сообщение уйдёт администратору.
+🌐 Язык — в разделе ⚙️ Язык и помощь.
+
+🔒 Конфиденциальность: введённая вами информация и сообщения клиентов отправляются выбранному сервису ИИ, чтобы составить ответ. Бот хранит данные в одном файле. Администратор видит только ID, тариф и ваши отзывы."""),
+        "en": ("📊 Statistics and extras", """📊 Statistics:
+✅ Status — connection, mode, plan, remaining limit, questions waiting for an answer.
+🗓 7-day report — replies per day.
+📈 Daily report — every day at 21:00.
+
+🎮 Fun:
+💬 /chat — chat with AI (5 a day, more with Premium). /reset — start the chat over.
+🎯 /quiz — question of the day. 🏆 /score — your points.
+💱 /kurs — central bank rates (USD, EUR, RUB).
+
+⚙️ Help:
+💡 /feedback — a suggestion or a bug, it goes to the administrator.
+🌐 Language — in the ⚙️ Language and help section.
+
+🔒 Privacy: the information you enter and customer messages are sent to the AI service you use to write replies. The bot keeps data in one file. The administrator sees only IDs, plans and your feedback."""),
     },
 }

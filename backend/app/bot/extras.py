@@ -41,16 +41,6 @@ NEW_TEXTS: dict[str, dict[str, str]] = {
         "setup_l5": "Qo'shimcha",
         "setup_empty": "Javob yozing yoki '-' deb yozing.",
         "setup_done": "✅ Ma'lumot saqlandi. Bot endi shu asosda javob beradi. Keyin tahrirlash: /info",
-        "guide": (
-            "📖 Qo'llanma\n\n"
-            "1. Ulash: Telegram → Sozlamalar → Telegram Business → Chatbotlar. Botni tanlang va javob yozish ruxsatini bering.\n"
-            "2. Ma'lumot: /setup (savollar bilan yo'naltirilgan kiritish) yoki 📝 Ma'lumotlar.\n"
-            "3. Rejim: ⚙️ Rejim. Avval tasdiqlash (xavfsiz), avtomatik yoki o'chirilgan.\n"
-            "4. Bot bilmagan savolni egasiga yuboradi. O'zingiz javob yozsangiz, bot 10 daqiqa jim turadi.\n"
-            "5. Holat: /status. Kunlik hisobot: /report.\n"
-            "6. Premium: /premium. Tayyor javoblar: /faq. Profil, ish vaqti va uslub uchun: /tools.\n"
-            "7. Taklif yoki xato bo'lsa: /feedback."
-        ),
         "faq_intro": "⚡ Tayyor savollar (Premium). Mavzuni tanlang, so'ng javobni yozing. Bot mijozlarga shu javobni o'zi beradi.",
         "faq_price": "💰 Narx",
         "faq_address": "📍 Manzil",
@@ -86,16 +76,6 @@ NEW_TEXTS: dict[str, dict[str, str]] = {
         "setup_l5": "Дополнительно",
         "setup_empty": "Напишите ответ или '-'.",
         "setup_done": "✅ Данные сохранены. Бот будет отвечать на их основе. Изменить: /info",
-        "guide": (
-            "📖 Инструкция\n\n"
-            "1. Подключение: Telegram → Настройки → Telegram Business → Чат-боты. Выберите бота и разрешите отвечать.\n"
-            "2. Данные: /setup (пошаговый ввод) или 📝 Информация.\n"
-            "3. Режим: ⚙️ Режим. Сначала подтверждение (безопасно), автоматический или выключен.\n"
-            "4. Если бот не знает ответа, он передаст вопрос вам. Если вы сами ответили, бот молчит 10 минут.\n"
-            "5. Статус: /status. Ежедневный отчёт: /report.\n"
-            "6. Premium: /premium. Готовые ответы: /faq. Профиль, часы и стиль: /tools.\n"
-            "7. Предложения или ошибки: /feedback."
-        ),
         "faq_intro": "⚡ Готовые ответы (Premium). Выберите тему и напишите ответ. Бот будет сам отвечать клиентам этим текстом.",
         "faq_price": "💰 Цена",
         "faq_address": "📍 Адрес",
@@ -131,16 +111,6 @@ NEW_TEXTS: dict[str, dict[str, str]] = {
         "setup_l5": "Additional",
         "setup_empty": "Write an answer or '-'.",
         "setup_done": "✅ Saved. The bot will answer based on this now. Edit later with /info",
-        "guide": (
-            "📖 Guide\n\n"
-            "1. Connect: Telegram → Settings → Telegram Business → Chatbots. Choose the bot and allow it to reply.\n"
-            "2. Information: /setup (guided questions) or 📝 Information.\n"
-            "3. Mode: ⚙️ Mode. Confirm first (safest), automatic, or off.\n"
-            "4. If the bot does not know an answer, it forwards the question to you. If you reply yourself, the bot stays quiet for 10 minutes.\n"
-            "5. Status: /status. Daily report: /report.\n"
-            "6. Premium: /premium. Ready answers: /faq. Profile, hours and style: /tools.\n"
-            "7. Suggestions or bugs: /feedback."
-        ),
         "faq_intro": "⚡ Ready answers (Premium). Pick a topic, then write the answer. The bot will give customers this answer itself.",
         "faq_price": "💰 Price",
         "faq_address": "📍 Address",
