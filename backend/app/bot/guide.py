@@ -271,6 +271,50 @@ Bot guruhda admin bo'lishi kerak (xabar o'chirish, muzlatish va pin uchun)."""),
 
 The bot must be a group admin (to delete messages, restrict users and pin)."""),
     },
+    "growth": {
+        "uz": ("📈 Natijalar va o'sish", """Bot sizga natijani ko'rsatadi:
+
+• 📅 Haftalik xulosa — javoblar, javobsiz savollar, javob ulushi va tejalgan vaqt. Statistika bo'limidagi «📅 Haftalik xulosa» tugmasi bilan istalgan vaqt ko'rishingiz mumkin. Har dushanba xulosa o'zi keladi.
+
+• 💡 Takroriy savollar — mijozlar bir xil savolni 3 marta so'rasa va bilim bazasida javob bo'lmasa, bot sizga xabar beradi. Javobni /info orqali qo'shing.
+
+• ⏳ Sovib qolgan mijozlar — narx so'ragan va 48 soat javob olmagan mijoz uchun bot follow-up matni taklif qiladi. Matnni o'zingiz nusxalab yuborasiz, bot mijozga o'zi yozmaydi.
+
+• 📚 Tayyor shablonlar — bilim bo'limidagi «📚 Tayyor shablonlar» tugmasi: kurs, go'zallik salon, do'kon yoki klinika uchun tayyor matn. Shablon faqat bilim bazangiz bo'sh bo'lganda qo'shiladi.
+
+• 🔎 Inline javoblar — istalgan chatda bot nomini va kalit so'zni yozsangiz (masalan «@bot narx»), sizning tayyor javoblaringiz chiqadi. Bu Telegram'ning o'z rejimi, shuning uchun matn orqali ishlaydi. BotFather'da inline rejim yoqilgan bo'lishi kerak.
+
+• 👥 Guruhda — guruh panelidagi «📋 Savollar ro'yxatini guruhga joylash» tugmasi tez-tez so'raladigan savollarni guruhga chiqaradi.
+""", ),
+        "ru": ("📈 Результаты и рост", """Бот показывает вам результат:
+
+• 📅 Недельный итог — ответы, вопросы без ответа, доля ответов и сэкономленное время. Открыть можно в любой момент кнопкой «📅 Недельный итог» в статистике. Каждый понедельник итог приходит сам.
+
+• 💡 Частые вопросы — если клиенты 3 раза задали один вопрос и в базе знаний нет ответа, бот сообщит вам. Добавьте ответ через /info.
+
+• ⏳ Остывшие клиенты — если клиент спросил о цене и 48 часов не получил ответа, бот предложит текст follow-up. Вы копируете и отправляете его сами: бот клиенту ничего не пишет.
+
+• 📚 Готовые шаблоны — кнопка «📚 Готовые шаблоны» в разделе знаний: тексты для курсов, салонов, магазинов и клиник. Шаблон добавляется, только если база знаний пуста.
+
+• 🔎 Inline-ответы — в любом чате наберите имя бота и ключевое слово (например «@bot цена»), и появятся ваши готовые ответы. Это встроенный режим Telegram, поэтому он работает через набор текста. В BotFather должен быть включён inline-режим.
+
+• 👥 В группе — кнопка «📋 Опубликовать вопросы в группе» в панели группы выкладывает частые вопросы в чат.
+""", ),
+        "en": ("📈 Results and growth", """The bot shows you the results:
+
+• 📅 Weekly summary — replies, unanswered questions, reply rate and time saved. Open it any time with the «📅 Weekly summary» button in Statistics. It also arrives by itself every Monday.
+
+• 💡 Repeated questions — when customers ask the same question 3 times and the knowledge base has no answer, the bot tells you. Add the answer with /info.
+
+• ⏳ Cooling leads — when a customer asked about the price and got no answer for 48 hours, the bot suggests a follow-up text. You copy and send it yourself; the bot never writes to the customer on its own.
+
+• 📚 Ready-made templates — the «📚 Ready-made templates» button in Knowledge: texts for a course, salon, shop or clinic. A template is added only when the knowledge base is empty.
+
+• 🔎 Inline answers — in any chat, type the bot's name and a keyword (for example «@bot price») and your ready-made answers appear. This is Telegram's own inline mode, so it works by typing. Inline mode must be enabled in BotFather.
+
+• 👥 In a group — the «📋 Post questions to the group» button in the group panel posts the frequently asked questions to the chat.
+""", ),
+    },
     "extras": {
         "uz": ("📊 Statistika va qo'shimcha", """📊 Statistika:
 ✅ Holat — ulanish, rejim, tarif, qolgan limit, javob kutilayotganlar.

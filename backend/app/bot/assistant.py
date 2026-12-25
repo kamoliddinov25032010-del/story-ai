@@ -198,6 +198,10 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return self.pause_panel(tg, lang)
         if action == "week":
             return [Out(tg, self.week_text(tg, lang))]
+        if action == "digest":
+            return [Out(tg, self.digest_text(owner, lang, self.local_now()))]
+        if action == "templates":
+            return self.template_menu(tg, lang)
         if action == "chat":
             return self.chat_start(tg, lang)
         if action == "exit":
@@ -628,8 +632,11 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 banned += record.is_banned
                 paid += await usage.plan_for(record.id) != "free"
             paid_rows = [p for p in self.store.payment_log if p.get("stars", 0) > 0]
+            from app.bot.engagement import _s
+            active = len(self.active_owners(f"{self.local_now():%Y-%m-%d}"))
             return say(f"📊 Foydalanuvchilar: {len(owners)}\nBiznes ulangan: {connected}\nPremium: {paid}\n"
-                       f"Bloklangan: {banned}\nTo'lovlar: {len(paid_rows)} ta, jami {sum(p['stars'] for p in paid_rows)} Stars")
+                       f"Bloklangan: {banned}\n{_s(user.language_code)['active_7d']}: {active}\n"
+                       f"To'lovlar: {len(paid_rows)} ta, jami {sum(p['stars'] for p in paid_rows)} Stars")
 
         if action == "users":
             rows = []

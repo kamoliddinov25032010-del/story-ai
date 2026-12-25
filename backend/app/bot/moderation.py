@@ -10,6 +10,7 @@ from collections import deque
 
 from app.bot.premium import in_work_hours, parse_hours
 from app.bot.store import Group, Owner
+from app.bot.engagement import _s
 from app.bot.texts import t
 from app.repositories import UserRecord
 
@@ -127,6 +128,7 @@ class ModerationFeatures:
             [b("b_post", "post"), b("b_edit_post", "edit")],
             [b("b_pin", "pin"), b("b_del_post", "delpost")],
             [b("b_forgive", "forgive"), b("b_leave", "off")],
+            [(_s(lang)["btn_faqpost"], f"{g}:faqpost")],
             [(t(lang, "b_back"), "p:groups")]])]
 
     def group_action(self, tg: int, lang: str, value: str) -> list:
@@ -138,6 +140,12 @@ class ModerationFeatures:
             return [Out(tg, t(lang, "expired"))]
         action, _, arg = rest.partition(":")
         back = [[(t(lang, "b_back"), f"g:{group.chat_id}")]]
+        if action == "faqpost":
+            owner = self.store.owners.get(group.owner_id)
+            if owner is None:
+                return [Out(tg, t(lang, "expired"))]
+            return [Out(group.chat_id, self.group_faq_text(owner, lang)),
+                    Out(tg, _s(lang)["faq_posted"], buttons=back)]
         if action == "mode":
             modes = ("mention", "all", "off")
             group.mode = modes[(modes.index(group.mode) + 1) % len(modes)]

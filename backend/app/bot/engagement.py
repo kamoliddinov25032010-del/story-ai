@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.bot.store import Owner
 
+USERS_PAGE = 15  # admin user list page size
 MINUTES_PER_ANSWER = 2  # rough time an owner saves for each reply the bot sent
 DIGEST_HOUR = 9  # local time, on Mondays
 GAP_THRESHOLD = 3  # the same unanswered question this many times
@@ -38,13 +39,20 @@ STRINGS = {
         "lead": "⏳ {who} narx so'radi va 48 soatdan beri javob kutmoqda: «{text}»\n\n"
                 "Tavsiya: «Assalomu alaykum, {who}! Savolingizga qaytdim. Hali qiziqyapsizmi?»",
         "tpl_list": "📚 Tayyor shablonlar:\n1 — Kurs\n2 — Go'zallik salon\n3 — Do'kon\n4 — Klinika\n\n"
-                    "Qo'llash: /shablon 1 (bilim bazangiz bo'sh bo'lsa)",
+                    "Tugmani bosing. Shablon bilim bazangiz bo'sh bo'lsa qo'llanadi.",
         "tpl_done": "✅ «{title}» shabloni bilim bazasiga qo'shildi. Uni /info orqali to'ldiring.",
         "tpl_busy": "Bilim bazangiz allaqachon bor, shablon uni almashtirmaydi. Kerak bo'lsa avval /info orqali tozalang.",
-        "tpl_bad": "Bunday shablon yo'q. /shablon deb yozing, ro'yxat chiqadi.",
+        "tpl_bad": "Bunday shablon yo'q.",
         "faq": "❓ Tez-tez so'raladigan savollar:\n{items}",
         "faq_none": "Hozircha tayyor javoblar yo'q.",
         "none": "—",
+        "btn_templates": "📚 Tayyor shablonlar",
+        "tpl_menu": "Qaysi soha uchun shablon kerak? Tanlang. Shablon faqat bilim bazangiz bo'sh bo'lganda qo'llanadi.",
+        "btn_digest": "📅 Haftalik xulosa", "faq_posted": "✅ Savollar ro'yxati guruhga joylandi.",
+        "btn_faqpost": "📋 Savollar ro'yxatini guruhga joylash",
+        "btn_active": "🟢 Faol foydalanuvchilar", "btn_next": "Keyingi ➡️", "btn_prev": "⬅️ Oldingi",
+        "active_title": "🟢 So'nggi 7 kunda faol: {count}", "users_title": "👥 Foydalanuvchilar: {count} (sahifa {page})",
+        "last_seen": "Oxirgi faollik", "active_7d": "Faol (7 kun)", "never": "yo'q",
     },
     "ru": {
         "digest": "📅 Недельный итог\n\nОтветов: {answered}\nБез ответа: {missed}\nДоля ответов: {rate}\n"
@@ -53,13 +61,20 @@ STRINGS = {
         "lead": "⏳ {who} спросил о цене и ждёт ответа уже 48 часов: «{text}»\n\n"
                 "Совет: «Здравствуйте, {who}! Возвращаюсь к вашему вопросу. Вам ещё интересно?»",
         "tpl_list": "📚 Готовые шаблоны:\n1 — Курсы\n2 — Салон красоты\n3 — Магазин\n4 — Клиника\n\n"
-                    "Применить: /shablon 1 (если база знаний пустая)",
+                    "Выберите кнопкой. Шаблон применяется, если база знаний пуста.",
         "tpl_done": "✅ Шаблон «{title}» добавлен в базу знаний. Дополните его через /info.",
         "tpl_busy": "База знаний уже есть, шаблон её не заменит. Если нужно, сначала очистите её через /info.",
-        "tpl_bad": "Такого шаблона нет. Напишите /shablon, появится список.",
+        "tpl_bad": "Такого шаблона нет.",
         "faq": "❓ Частые вопросы:\n{items}",
         "faq_none": "Готовых ответов пока нет.",
         "none": "—",
+        "btn_templates": "📚 Готовые шаблоны",
+        "tpl_menu": "Для какой сферы нужен шаблон? Шаблон применяется, только если база знаний пуста.",
+        "btn_digest": "📅 Недельный итог", "faq_posted": "✅ Список вопросов опубликован в группе.",
+        "btn_faqpost": "📋 Опубликовать вопросы в группе",
+        "btn_active": "🟢 Активные пользователи", "btn_next": "Далее ➡️", "btn_prev": "⬅️ Назад",
+        "active_title": "🟢 Активны за 7 дней: {count}", "users_title": "👥 Пользователи: {count} (стр. {page})",
+        "last_seen": "Последняя активность", "active_7d": "Активны (7 дней)", "never": "нет",
     },
     "en": {
         "digest": "📅 Weekly summary\n\nReplies: {answered}\nUnanswered: {missed}\nReply rate: {rate}\n"
@@ -68,13 +83,20 @@ STRINGS = {
         "lead": "⏳ {who} asked about the price and has waited 48 hours: «{text}»\n\n"
                 "Suggestion: «Hi {who}! Coming back to your question. Are you still interested?»",
         "tpl_list": "📚 Ready-made templates:\n1 — Course\n2 — Beauty salon\n3 — Shop\n4 — Clinic\n\n"
-                    "Use: /shablon 1 (when the knowledge base is empty)",
+                    "Pick one with a button. It is applied when the knowledge base is empty.",
         "tpl_done": "✅ Template «{title}» added to the knowledge base. Complete it with /info.",
         "tpl_busy": "The knowledge base already has content, a template will not replace it. Clear it with /info first if needed.",
-        "tpl_bad": "No such template. Type /shablon to see the list.",
+        "tpl_bad": "No such template.",
         "faq": "❓ Frequently asked:\n{items}",
         "faq_none": "No ready-made answers yet.",
         "none": "—",
+        "btn_templates": "📚 Ready-made templates",
+        "tpl_menu": "Which field needs a template? A template is applied only when the knowledge base is empty.",
+        "btn_digest": "📅 Weekly summary", "faq_posted": "✅ The question list was posted to the group.",
+        "btn_faqpost": "📋 Post questions to the group",
+        "btn_active": "🟢 Active users", "btn_next": "Next ➡️", "btn_prev": "⬅️ Back",
+        "active_title": "🟢 Active in the last 7 days: {count}", "users_title": "👥 Users: {count} (page {page})",
+        "last_seen": "Last activity", "active_7d": "Active (7 days)", "never": "none",
     },
 }
 
@@ -157,6 +179,70 @@ class EngagementFeatures:
         title, info = TEMPLATES[arg]
         owner.info = info
         return s["tpl_done"].format(title=title)
+
+    async def users_page(self, tg: int, lang: str, page: int) -> list:
+        from app.bot.assistant import Out
+        from app.bot.texts import t
+
+        s = _s(lang)
+        owners = sorted(self.store.owners.values(), key=self.last_day, reverse=True)
+        pages = max(1, -(-len(owners) // USERS_PAGE))
+        page = min(max(page, 0), pages - 1)
+        rows = []
+        for owner in owners[page * USERS_PAGE:(page + 1) * USERS_PAGE]:
+            record = await self.services.users.get_by_telegram_id(owner.telegram_id)
+            name = (record.first_name if record else None) or "?"
+            rows.append([(f"{name} · {owner.telegram_id} · {self.last_day(owner) or '—'}"[:50], f"a:u:{owner.telegram_id}")])
+        nav = []
+        if page > 0:
+            nav.append((s["btn_prev"], f"a:users:{page - 1}"))
+        if page < pages - 1:
+            nav.append((s["btn_next"], f"a:users:{page + 1}"))
+        if nav:
+            rows.append(nav)
+        rows.append([(t(lang, "b_back"), "a:panel")])
+        return [Out(tg, s["users_title"].format(count=len(owners), page=page + 1), buttons=rows)]
+
+    async def active_page(self, tg: int, lang: str) -> list:
+        from app.bot.assistant import Out
+        from app.bot.texts import t
+
+        s = _s(lang)
+        active = self.active_owners(f"{self.local_now():%Y-%m-%d}")
+        rows = []
+        for owner in active[:30]:
+            record = await self.services.users.get_by_telegram_id(owner.telegram_id)
+            name = (record.first_name if record else None) or "?"
+            rows.append([(f"{name} · {owner.telegram_id} · {self.last_day(owner)}"[:50], f"a:u:{owner.telegram_id}")])
+        rows.append([(t(lang, "b_back"), "a:panel")])
+        return [Out(tg, s["active_title"].format(count=len(active)), buttons=rows)]
+
+    def template_menu(self, tg: int, lang: str) -> list:
+        from app.bot.assistant import Out
+
+        s = _s(lang)
+        rows = [[(f"{title}", f"tpl:{key}")] for key, (title, _) in TEMPLATES.items()]
+        return [Out(tg, s["tpl_menu"], buttons=rows)]
+
+    def template_callback(self, tg: int, lang: str, key: str) -> list:
+        from app.bot.assistant import Out
+
+        return [Out(tg, self.template_reply(tg, lang, key))]
+
+    @staticmethod
+    def last_day(owner: Owner) -> str:
+        days = list(owner.days) + list(owner.unanswered_days)
+        return max(days) if days else ""
+
+    def active_owners(self, today: str) -> list[Owner]:
+        """Owners with any reply or missed question in the last 7 days, most recent first."""
+        since = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=6)).strftime("%Y-%m-%d")
+        rows = [o for o in self.store.owners.values() if self.last_day(o) >= since]
+        return sorted(rows, key=self.last_day, reverse=True)
+
+    def last_seen_text(self, owner: Owner | None, lang: str) -> str:
+        s = _s(lang)
+        return f"{s['last_seen']}: {self.last_day(owner) or s['never']}" if owner else f"{s['last_seen']}: {s['never']}"
 
     def inline_results(self, tg: int, query: str) -> list[tuple[str, str]]:
         """The owner's ready-made answers that match what they typed after the bot's name."""

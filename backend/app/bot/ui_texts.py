@@ -3,10 +3,10 @@ from __future__ import annotations
 
 # The keyboard has two layers: categories first, then the buttons of the chosen one.
 SECTIONS: dict[str, tuple[str, ...]] = {
-    "c_data": ("setup", "info", "test", "faq", "quick"),
+    "c_data": ("setup", "info", "test", "faq", "quick", "templates"),
     "c_reply": ("mode", "pause", "style", "hours"),
     "c_premium": ("premium", "profile", "groups"),
-    "c_stats": ("status", "report", "week"),
+    "c_stats": ("status", "report", "week", "digest"),
     "c_help": ("guide", "help", "language", "feedback", "paysupport"),
     "c_fun": ("chat", "reset", "exit", "quiz", "score", "kurs"),
 }
@@ -17,6 +17,8 @@ MENU_LABELS = {
     "test": ("🧪 Botni sinab ko'rish", '🧪 Проверить бота', '🧪 Test the bot'),
     "pause": ("⏸ Botni to'xtatib turish", '⏸ Остановить на время', '⏸ Pause the bot'),
     "week": ('🗓 7 kunlik hisobot', '🗓 Отчёт за 7 дней', '🗓 7-day report'),
+    "digest": ('📅 Haftalik xulosa', '📅 Недельный итог', '📅 Weekly summary'),
+    "templates": ('📚 Tayyor shablonlar', '📚 Готовые шаблоны', '📚 Ready-made templates'),
     "c_data": ('📚 Bot bilimi', '📚 Что знает бот', '📚 Bot knowledge'),
     "c_reply": ('🤖 Javob sozlamalari', '🤖 Настройка ответов', '🤖 Reply settings'),
     "c_premium": ('💎 Premium xizmatlar', '💎 Премиум-функции', '💎 Premium features'),

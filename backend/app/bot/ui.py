@@ -187,6 +187,8 @@ class ButtonUI:
                 return [Out(tg, t(lang, "cleared"), menu=lang)]
             return [Out(tg, t(lang, "confirm_clear"), buttons=[
                 [(t(lang, "b_yes_delete"), "ci:yes"), (t(lang, "b_cancel"), "x:")]])]
+        if prefix == "tpl":  # ready-made knowledge template, available to every owner
+            return self.template_callback(tg, lang, value)
         if prefix not in ("p", "bt", "hours", "qa", "qd", "g", "pf"):
             return None
         need = {"g": "groups", "bt": "biotime", "pf": "profile"}.get(prefix, value if prefix == "p" else prefix)
@@ -240,10 +242,12 @@ class ButtonUI:
     # ------------------------------------------------------------ admin panel
     def admin_panel(self, tg: int, lang: str) -> list:
         from app.bot.assistant import Out
+        from app.bot.engagement import _s
 
         b = lambda key, data: (t(lang, key), data)
         return [Out(tg, t(lang, "admin_panel"), buttons=[
             [b("b_stats", "a:stats"), b("b_users", "a:users")],
+            [(_s(lang)["btn_active"], "a:active")],
             [b("b_premium_list", "a:premium"), b("b_banned_list", "a:banned")],
             [b("b_feedbacks", "a:feedbacks"), b("b_payments", "a:payments")],
             [b("b_broadcast", "a:broadcast"), b("b_find", "a:find")],
@@ -252,6 +256,7 @@ class ButtonUI:
 
     async def admin_card(self, tg: int, lang: str, raw: str) -> list:
         from app.bot.assistant import Out
+        from app.bot.engagement import _s  # noqa: F401  (labels used by the card's buttons)
 
         if tg not in self.settings.admin_telegram_ids:
             return [Out(tg, t(lang, "expired"))]
@@ -265,7 +270,8 @@ class ButtonUI:
         ban = ("b_unban", f"a:unban:{target}") if record.is_banned else ("b_ban", f"a:ban:{target}")
         b = lambda key, data: (t(lang, key), data)
         return [Out(tg, t(lang, "user_card", id=target, name=record.first_name or "?", plan=NAMES[plan], until=until,
-                          banned=t(lang, "yes" if record.is_banned else "no")), buttons=[
+                          banned=t(lang, "yes" if record.is_banned else "no")) + "\n" + self.last_seen_text(
+                              self.store.owners.get(target), lang), buttons=[
             [(f"+30d {NAMES[p]}", f"a:grant:{target}:30:{p}") for p in SOLD],
             [b("b_revoke", f"a:revoke:{target}"), b(*ban)], [b("b_message", f"a:msg:{target}")],
             [b("b_back", "a:users")]])]
@@ -297,12 +303,9 @@ class ButtonUI:
         if action == "find":
             return self._ask(tg, lang, "admin_id", t(lang, "ask_id"))
         if action == "users":
-            rows = []
-            for owner in list(self.store.owners.values())[-20:]:
-                record = await self.services.users.get_by_telegram_id(owner.telegram_id)
-                if record:
-                    rows.append([(f"{record.first_name or '?'} · {owner.telegram_id}"[:50], f"a:u:{owner.telegram_id}")])
-            return [Out(tg, t(lang, "pick_user"), buttons=rows + back)]
+            return await self.users_page(tg, lang, int(rest) if rest.isdecimal() else 0)
+        if action == "active":
+            return await self.active_page(tg, lang)
         if action == "u":
             return await self.admin_card(tg, lang, rest)
         if action in ("stats", "feedbacks", "payments"):
