@@ -17,6 +17,12 @@ from app.miniapp.auth import AuthError, verify_init_data
 
 STATIC = (Path(__file__).parent / "static").resolve()
 MAX_BODY = 64 * 1024
+# The page loads only its own scripts and styles and the Telegram SDK. It may be shown only inside Telegram.
+CSP = ("default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
+       "form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://telegram.org")
+SECURITY_HEADERS = {"Content-Security-Policy": CSP, "Referrer-Policy": "no-referrer",
+                    "X-Content-Type-Options": "nosniff"}
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "application/javascript; charset=utf-8"}
 log = logging.getLogger("storyai.miniapp")
@@ -37,6 +43,9 @@ def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
 
         def _dispatch(self, method: str) -> None:
             path = urlsplit(self.path).path
+            if method == "GET" and path == "/healthz":  # for the hosting platform; reveals nothing
+                self._send(200, {"ok": True})
+                return
             if not path.startswith("/api/"):
                 if method == "GET":
                     self._static(path)
@@ -93,7 +102,8 @@ def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
             self.send_response(200)
             self.send_header("Content-Type", TYPES.get(target.suffix, "application/octet-stream"))
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in SECURITY_HEADERS.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
@@ -103,7 +113,8 @@ def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in SECURITY_HEADERS.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(data)
 
