@@ -23,7 +23,7 @@ class Services:
 
 
 def build_services(settings: Settings, users: UserRepository | None = None, ai: AIService | None = None,
-                   persist: bool = False) -> Services:
+                   persist: bool = False, db=None) -> Services:
     users = users or InMemoryUserRepository()
     ai = ai or build_ai_service(settings)
     # daily quotas reset at local midnight (Tashkent by default)
@@ -31,8 +31,8 @@ def build_services(settings: Settings, users: UserRepository | None = None, ai: 
     plans, ledger = InMemoryPlanRepository(), InMemoryUsageStore()
     usage = UsageService(plans, ledger, clock=lambda: datetime.now(tz))
     services = Services(users, ai, usage)
-    if persist and settings.data_file:
-        store = LocalStore(settings.data_file, users, plans, ledger)
+    if persist and (db is not None or settings.data_file):
+        store = LocalStore(settings.data_file, users, plans, ledger, db=db)
         store.load()
         services.save = store.save
         services.flush = store.flush

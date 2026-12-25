@@ -24,7 +24,7 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Haqiqiy Telegram Business ulanishi va Stars to'lovi bilan to'liq sinalmagan.
 - Premium avtomatik uzaymaydi. Admin `/refund <id>` oxirgi Stars to'lovini qaytaradi va Premiumni olib tashlaydi.
 - Mijoz xabarlari tanlangan AI xizmatiga yuboriladi. Javobda egasi matnida yo'q narx, telefon yoki vaqt bo'lsa, javob yuborilmaydi va egasiga uzatiladi.
-- Ma'lumot bitta fayl (`DATA_FILE`) da saqlanadi: bitta replica ishlating. Bir `DATA_FILE` ni ikkinchi jarayon ishlatsa, u ishga tushmaydi (`DATA_FILE.lock` qulfi; Windows'da bu tekshiruv yo'q).
+- Ma'lumot SQLite bazada (`DATABASE_FILE`, standart: `DATA_FILE` bilan bir xil nomli `.db` fayl). Bitta replica ishlating. Eski JSON ma'lumot (`DATA_FILE`, `assistant.json`) birinchi ishga tushirishda bazaga avtomatik ko'chiriladi, JSON fayllar o'zgarishsiz qoladi. Bir `DATA_FILE` ni ikkinchi jarayon ishlatsa, u ishga tushmaydi (`DATA_FILE.lock` qulfi; Windows'da bu tekshiruv yo'q).
 
 ## Mini App (qora-oq boshqaruv paneli)
 Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guruhlar, kunlik post, tariflar va mijozlar. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi.

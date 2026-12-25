@@ -54,7 +54,8 @@ class Settings:
     telegram_bot_token: str = ""
     admin_telegram_ids: frozenset[int] = frozenset()
 
-    data_file: str = "data/store.json"  # all bot data; Railway needs a volume mounted here
+    data_file: str = "data/store.json"  # JSON fallback and migration source; Railway needs a volume mounted here
+    database_file: str = "data/store.db"  # SQLite database where all data is kept
     usage_utc_offset_hours: int = 5  # daily quotas reset at local midnight
     premium_stars: int = 150  # default price of the Pro plan, in Telegram Stars
     support_username: str = ""  # shown in /paysupport
@@ -86,6 +87,7 @@ class Settings:
             telegram_bot_token=e.get("TELEGRAM_BOT_TOKEN", ""),
             admin_telegram_ids=_int_set(e.get("ADMIN_TELEGRAM_IDS")),
             data_file=e.get("DATA_FILE", "data/store.json"),
+            database_file=e.get("DATABASE_FILE") or str(Path(e.get("DATA_FILE", "data/store.json")).with_suffix(".db")),
             usage_utc_offset_hours=int(e.get("USAGE_UTC_OFFSET_HOURS", "5")),
             premium_stars=int(e.get("PREMIUM_STARS", "150")),
             support_username=e.get("SUPPORT_USERNAME", "").lstrip("@"),

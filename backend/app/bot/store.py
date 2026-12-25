@@ -91,8 +91,11 @@ class Owner:
 
 
 class AssistantStore:
-    def __init__(self, path: str = ""):
+    """Owner data. Kept in memory; saved to the SQLite database when one is given, else to the JSON file."""
+
+    def __init__(self, path: str = "", db=None):
         self._path = Path(path) if path else None
+        self._db = db
         self.owners: dict[int, Owner] = {}
         self.groups: dict[int, Group] = {}
         self.growth: dict = {}  # prices, trials, promo codes, referrals, ad links (JSON values only)
@@ -102,15 +105,31 @@ class AssistantStore:
         self.payment_log: list[dict] = []  # {telegram_id, stars, days, source, at, charge}
         self._dirty = False
         self._last_write = float("-inf")
-        if self._path and self._path.exists():
-            data = json.loads(self._path.read_text(encoding="utf-8"))
-            self.owners = {row["telegram_id"]: Owner(**row) for row in data["owners"]}
-            self.payments = set(data["payments"])
-            self.groups = {row["chat_id"]: Group(**row) for row in data.get("groups", [])}
-            self.drafts = {key: Draft(**row) for key, row in data.get("drafts", {}).items()}
-            self.feedback = data.get("feedback", [])
-            self.growth = data.get("growth", {})
-            self.payment_log = data.get("payment_log", [])
+        if db is not None and db.count("owners") > 0:
+            self._from_tables(db)
+        elif self._path and self._path.exists():
+            self._from_json(json.loads(self._path.read_text(encoding="utf-8")))
+            if db is not None:  # first start with the database: move the JSON data into it
+                self._dirty = True
+                self.flush()
+
+    def _from_json(self, data: dict) -> None:
+        self.owners = {row["telegram_id"]: Owner(**row) for row in data["owners"]}
+        self.payments = set(data["payments"])
+        self.groups = {row["chat_id"]: Group(**row) for row in data.get("groups", [])}
+        self.drafts = {key: Draft(**row) for key, row in data.get("drafts", {}).items()}
+        self.feedback = data.get("feedback", [])
+        self.growth = data.get("growth", {})
+        self.payment_log = data.get("payment_log", [])
+
+    def _from_tables(self, db) -> None:
+        self.owners = {int(k): Owner(**row) for k, row in db.load("owners").items()}
+        self.payments = set(db.load("payments"))
+        self.groups = {int(k): Group(**row) for k, row in db.load("groups").items()}
+        self.drafts = {k: Draft(**row) for k, row in db.load("drafts").items()}
+        self.feedback = [row for _, row in sorted(db.load("feedback").items(), key=lambda kv: int(kv[0]))]
+        self.payment_log = [row for _, row in sorted(db.load("payment_log").items(), key=lambda kv: int(kv[0]))]
+        self.growth = db.load("growth").get("all", {})
 
     def owner(self, telegram_id: int) -> Owner:
         return self.owners.setdefault(telegram_id, Owner(telegram_id))
@@ -126,10 +145,23 @@ class AssistantStore:
 
     def flush(self) -> None:
         """Write now if anything changed (payments, shutdown, the periodic tick)."""
-        if not self._path or not self._dirty:
+        if self._db is None and not self._path:
+            return
+        if not self._dirty:
             return
         self._dirty = False
         self._last_write = time.monotonic()
+        if self._db is not None:
+            self._db.replace_tables({
+                "owners": {str(o.telegram_id): asdict(o) for o in self.owners.values()},
+                "payments": {p: {} for p in self.payments},
+                "groups": {str(g.chat_id): asdict(g) for g in self.groups.values()},
+                "drafts": {k: asdict(d) for k, d in self.drafts.items()},
+                "feedback": {str(i): row for i, row in enumerate(self.feedback)},
+                "payment_log": {str(i): row for i, row in enumerate(self.payment_log)},
+                "growth": {"all": self.growth},
+            })
+            return
         data = json.dumps({"owners": [asdict(o) for o in self.owners.values()],
                            "payments": sorted(self.payments),
                            "groups": [asdict(g) for g in self.groups.values()],

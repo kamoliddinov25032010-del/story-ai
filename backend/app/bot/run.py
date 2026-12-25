@@ -22,6 +22,7 @@ from app.bot.assistant import Assistant
 from app.bot.store import AssistantStore
 from app.bot.handlers import groups, router, send
 from app.config import Settings, load_dotenv
+from app.db import Database
 from app.container import build_services
 from app.miniapp.api import MiniApi
 from app.miniapp.server import start as start_miniapp
@@ -60,10 +61,12 @@ async def main() -> None:
         log.error("another bot process already uses DATA_FILE=%s; stopping", settings.data_file)
         sys.exit(1)
 
-    services = build_services(settings, persist=True)
+    db = Database(settings.database_file)
+    services = build_services(settings, persist=True, db=db)
     if not services.ai.text_configured:
         log.warning("replies disabled: set TEXT_PROVIDER_* variables")
-    store = AssistantStore(str(Path(settings.data_file).with_name("assistant.json")) if settings.data_file else "")
+    store = AssistantStore(str(Path(settings.data_file).with_name("assistant.json")) if settings.data_file else "",
+                           db=db)
 
     bot = Bot(settings.telegram_bot_token)
     dp = Dispatcher()
@@ -120,6 +123,7 @@ async def main() -> None:
         assistant.flush()  # synchronous first: data is on disk even if the awaits below fail
         await services.ai.aclose()
         await bot.session.close()
+        db.close()
 
 
 if __name__ == "__main__":
