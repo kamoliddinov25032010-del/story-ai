@@ -183,10 +183,15 @@ class MiniApi:
     def _stats(self, uid: int, body: dict) -> dict:
         owner = self.store.owner(uid)
         days = sorted(owner.days.items())[-14:]
-        return {"answered": owner.answered, "week": sum(count for _, count in days[-7:]),
+        week_answered = sum(count for _, count in days[-7:])
+        week_missed = sum(owner.unanswered_days.values())
+        handled = week_answered + week_missed
+        return {"answered": owner.answered, "week": week_answered,
                 "pending": len(self._drafts_of(uid)) + len(owner.questions),
                 "unanswered": len(owner.unanswered), "mode": owner.mode,
-                "days": [{"day": day, "count": count} for day, count in days]}
+                "rate_week": round(100 * week_answered / handled) if handled else None,
+                "days": [{"day": day, "count": count} for day, count in days],
+                "missed_days": [{"day": day, "count": count} for day, count in sorted(owner.unanswered_days.items())]}
 
     def _mode(self, uid: int, body: dict) -> dict:
         mode = body.get("mode")

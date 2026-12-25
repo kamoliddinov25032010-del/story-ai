@@ -68,8 +68,10 @@ class PremiumFeatures:
         owner.answered += 1
 
     def count_unanswered(self, owner: Owner, who: str, message: str) -> None:
-        self._today(owner)
+        today = self._today(owner)
         owner.unanswered = (owner.unanswered + [f"{who}: {message[:100]}"])[-UNANSWERED_MAX:]
+        owner.unanswered_days[today] = owner.unanswered_days.get(today, 0) + 1
+        owner.unanswered_days = dict(sorted(owner.unanswered_days.items())[-7:])
 
     def report_text(self, owner: Owner, lang: str) -> str:
         self._today(owner)

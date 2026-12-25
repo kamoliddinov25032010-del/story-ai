@@ -139,6 +139,14 @@
             <span>${esc(d.day.slice(5))}</span>
           </div>`).join("")
       : empty("Hali ma'lumot yo'q");
+    const missMax = Math.max(1, ...s.missed_days.map((d) => d.count));
+    const missBars = s.missed_days.length
+      ? s.missed_days.map((d, i) => `
+          <div class="bar-col" title="${esc(d.day)}: ${esc(d.count)}">
+            <div class="bar" style="--h:${Math.round((d.count / missMax) * 100)}%;--i:${i}"></div>
+            <span>${esc(d.day.slice(5))}</span>
+          </div>`).join("")
+      : empty("Javobsiz savol yo'q");
     const modes = ["off", "draft", "auto"].map((m) => (
       `<button class="seg ${s.mode === m ? "on" : ""}" type="button" data-act="mode" data-mode="${m}">${esc(MODE_LABELS[m])}</button>`
     )).join("");
@@ -148,12 +156,17 @@
         <div class="card rise stat" style="--i:1"><b>${esc(s.week)}</b><span>Shu hafta</span></div>
         <div class="card rise stat" style="--i:2"><b>${esc(s.pending)}</b><span>Kutilayotgan</span></div>
         <div class="card rise stat" style="--i:3"><b>${esc(s.unanswered)}</b><span>Javobsiz savol</span></div>
+        <div class="card rise stat" style="--i:4"><b>${s.rate_week == null ? "—" : esc(s.rate_week) + "%"}</b><span>Javob ulushi (hafta)</span></div>
       </section>
-      <section class="card rise" style="--i:4">
+      <section class="card rise" style="--i:5">
         <h2>So'nggi kunlar</h2>
         <div class="chart">${bars}</div>
       </section>
-      <section class="card rise" style="--i:5">
+      <section class="card rise" style="--i:6">
+        <h2>Javobsiz savollar</h2>
+        <div class="chart">${missBars}</div>
+      </section>
+      <section class="card rise" style="--i:7">
         <h2>Javob rejimi</h2>
         <div class="seg-row">${modes}</div>
       </section>`;

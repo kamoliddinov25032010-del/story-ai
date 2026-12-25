@@ -65,6 +65,7 @@ class Owner:
     answered: int = 0
     unanswered: list[str] = field(default_factory=list)
     report_sent: str = ""
+    unanswered_days: dict[str, int] = field(default_factory=dict)  # unanswered questions per past day
     days: dict[str, int] = field(default_factory=dict)  # answers per past day, for the weekly view
     paused_until: float = 0  # unix time
     customer_notes: dict[str, str] = field(default_factory=dict)  # chat id -> owner's private note about the customer
