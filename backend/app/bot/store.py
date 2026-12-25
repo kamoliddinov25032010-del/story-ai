@@ -90,6 +90,7 @@ class Owner:
     digest_week: str = ""  # ISO week the weekly digest was sent for
     gap_counts: dict[str, int] = field(default_factory=dict)  # normalised unanswered question -> times asked
     gap_alerted: dict[str, str] = field(default_factory=dict)  # question -> ISO week it was reported in
+    gap_suggestions: dict[str, str] = field(default_factory=dict)  # gap_hash -> AI draft awaiting approval
     open_chats: dict[str, dict] = field(default_factory=dict)  # chat id -> last customer message {at, who, text}
     lead_alerted: dict[str, str] = field(default_factory=dict)  # chat id -> week a stale price lead was reported
     quiz_streak_day: str = ""  # day of the last correct answer

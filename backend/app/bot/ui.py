@@ -187,6 +187,12 @@ class ButtonUI:
                 return [Out(tg, t(lang, "cleared"), menu=lang)]
             return [Out(tg, t(lang, "confirm_clear"), buttons=[
                 [(t(lang, "b_yes_delete"), "ci:yes"), (t(lang, "b_cancel"), "x:")]])]
+        if prefix == "aiq":  # AI draft for a repeated question the knowledge base cannot answer
+            return await self.gap_ai_draft(tg, lang, value)
+        if prefix == "aiok":
+            return self.gap_ai_accept(tg, lang, value)
+        if prefix == "aino":
+            return self.gap_ai_reject(tg, lang, value)
         if prefix == "tpl":  # ready-made knowledge template, available to every owner
             return self.template_callback(tg, lang, value)
         if prefix not in ("p", "bt", "hours", "qa", "qd", "g", "pf"):

@@ -7,6 +7,7 @@ follow-ups are only suggested to the owner, who copies or edits them.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -50,6 +51,14 @@ STRINGS = {
         "tpl_menu": "Qaysi soha uchun shablon kerak? Tanlang. Shablon faqat bilim bazangiz bo'sh bo'lganda qo'llanadi.",
         "btn_digest": "📅 Haftalik xulosa", "faq_posted": "✅ Savollar ro'yxati guruhga joylandi.",
         "btn_faqpost": "📋 Savollar ro'yxatini guruhga joylash",
+        "btn_gap_ai": "🤖 AI javob taslagi",
+        "btn_gap_ok": "✅ Bilim bazasiga qo'shish",
+        "btn_gap_no": "❌ Rad etish",
+        "gap_ai_none": "🤖 AI bu savolga bilim bazasidan javob topa olmadi. Javobni o'zingiz yozib /info orqali qo'shing.",
+        "gap_ai_draft": "🤖 AI taslagi:\n\nSavol: {q}\nJavob: {a}\n\nBilim bazasiga qo'shilsinmi? Mijozlarga hech narsa yuborilmaydi.",
+        "gap_ai_expired": "Bu taklif eskirgan. Savol yana takrorlansa, qayta urinib ko'ring.",
+        "gap_ai_done": "✅ Javob bilim bazasiga qo'shildi.",
+        "gap_ai_rejected": "Taklif rad etildi.",
         "btn_active": "🟢 Faol foydalanuvchilar", "btn_next": "Keyingi ➡️", "btn_prev": "⬅️ Oldingi",
         "active_title": "🟢 So'nggi 7 kunda faol: {count}", "users_title": "👥 Foydalanuvchilar: {count} (sahifa {page})",
         "last_seen": "Oxirgi faollik", "active_7d": "Faol (7 kun)", "never": "yo'q",
@@ -72,6 +81,14 @@ STRINGS = {
         "tpl_menu": "Для какой сферы нужен шаблон? Шаблон применяется, только если база знаний пуста.",
         "btn_digest": "📅 Недельный итог", "faq_posted": "✅ Список вопросов опубликован в группе.",
         "btn_faqpost": "📋 Опубликовать вопросы в группе",
+        "btn_gap_ai": "🤖 Черновик ответа от ИИ",
+        "btn_gap_ok": "✅ Добавить в базу знаний",
+        "btn_gap_no": "❌ Отклонить",
+        "gap_ai_none": "🤖 ИИ не нашёл ответа в базе знаний. Напишите ответ сами и добавьте через /info.",
+        "gap_ai_draft": "🤖 Черновик ИИ:\n\nВопрос: {q}\nОтвет: {a}\n\nДобавить в базу знаний? Клиентам ничего не отправляется.",
+        "gap_ai_expired": "Это предложение устарело. Попробуйте снова, когда вопрос повторится.",
+        "gap_ai_done": "✅ Ответ добавлен в базу знаний.",
+        "gap_ai_rejected": "Предложение отклонено.",
         "btn_active": "🟢 Активные пользователи", "btn_next": "Далее ➡️", "btn_prev": "⬅️ Назад",
         "active_title": "🟢 Активны за 7 дней: {count}", "users_title": "👥 Пользователи: {count} (стр. {page})",
         "last_seen": "Последняя активность", "active_7d": "Активны (7 дней)", "never": "нет",
@@ -94,6 +111,14 @@ STRINGS = {
         "tpl_menu": "Which field needs a template? A template is applied only when the knowledge base is empty.",
         "btn_digest": "📅 Weekly summary", "faq_posted": "✅ The question list was posted to the group.",
         "btn_faqpost": "📋 Post questions to the group",
+        "btn_gap_ai": "🤖 AI draft answer",
+        "btn_gap_ok": "✅ Add to knowledge base",
+        "btn_gap_no": "❌ Reject",
+        "gap_ai_none": "🤖 The AI found no answer in your knowledge base. Write one yourself and add it with /info.",
+        "gap_ai_draft": "🤖 AI draft:\n\nQuestion: {q}\nAnswer: {a}\n\nAdd it to the knowledge base? Nothing is sent to customers.",
+        "gap_ai_expired": "This suggestion has expired. Try again when the question comes back.",
+        "gap_ai_done": "✅ The answer was added to the knowledge base.",
+        "gap_ai_rejected": "Suggestion rejected.",
         "btn_active": "🟢 Active users", "btn_next": "Next ➡️", "btn_prev": "⬅️ Back",
         "active_title": "🟢 Active in the last 7 days: {count}", "users_title": "👥 Users: {count} (page {page})",
         "last_seen": "Last activity", "active_7d": "Active (7 days)", "never": "none",
@@ -103,6 +128,11 @@ STRINGS = {
 
 def _s(lang: str) -> dict[str, str]:
     return STRINGS.get(lang) or STRINGS["uz"]
+
+
+def gap_hash(question: str) -> str:
+    """Short id that fits in a button callback (the question itself is too long for one)."""
+    return hashlib.sha1(question.encode()).hexdigest()[:10]
 
 
 def gap_key(text: str) -> str:
@@ -175,7 +205,8 @@ class EngagementFeatures:
             for question, count in list(owner.gap_counts.items()):
                 if count >= GAP_THRESHOLD and owner.gap_alerted.get(question) != week:
                     owner.gap_alerted[question] = week
-                    outs.append(Out(owner.telegram_id, s["gap"].format(q=question, n=count)))
+                    outs.append(Out(owner.telegram_id, s["gap"].format(q=question, n=count),
+                                    buttons=[[(s["btn_gap_ai"], f"aiq:{gap_hash(question)}")]]))
         cutoff = datetime.now(timezone.utc) - timedelta(hours=LEAD_HOURS)
         for chat, info in list(owner.open_chats.items()):
             if chat in owner.lead_alerted or not PRICE_WORDS.search(info["text"]):
@@ -246,6 +277,51 @@ class EngagementFeatures:
         from app.bot.assistant import Out
 
         return [Out(tg, self.template_reply(tg, lang, key))]
+
+    async def gap_ai_draft(self, tg: int, lang: str, digest: str) -> list:
+        """The AI drafts an answer from the knowledge base. It is only a suggestion: the owner approves it."""
+        from app.bot.assistant import Out
+
+        s, owner = _s(lang), self.store.owner(tg)
+        question = next((q for q in owner.gap_counts if gap_hash(q) == digest), None)
+        if question is None:
+            return [Out(tg, s["gap_ai_expired"])]
+        if not owner.info.strip():
+            return [Out(tg, s["gap_ai_none"])]
+        try:
+            result = (await self.services.ai.generate_reply(owner.info, [], question, "normal")).data
+        except Exception:
+            return [Out(tg, s["gap_ai_none"])]
+        if not result.can_answer or not result.reply.strip():
+            return [Out(tg, s["gap_ai_none"])]
+        owner.gap_suggestions[digest] = result.reply.strip()[:1000]
+        self.save()
+        return [Out(tg, s["gap_ai_draft"].format(q=question, a=owner.gap_suggestions[digest]),
+                    buttons=[[(s["btn_gap_ok"], f"aiok:{digest}")], [(s["btn_gap_no"], f"aino:{digest}")]])]
+
+    def gap_ai_accept(self, tg: int, lang: str, digest: str) -> list:
+        from app.bot.assistant import Out
+
+        s, owner = _s(lang), self.store.owner(tg)
+        answer = owner.gap_suggestions.pop(digest, None)
+        question = next((q for q in owner.gap_counts if gap_hash(q) == digest), None)
+        if answer is None or question is None:
+            return [Out(tg, s["gap_ai_expired"])]
+        entry = f"Savol: {question}\nJavob: {answer}"
+        if len(owner.info) + len(entry) + 2 > 8000:
+            owner.gap_suggestions[digest] = answer  # keep it so the owner can shorten the knowledge base first
+            return [Out(tg, s["gap_ai_expired"])]
+        owner.info = f"{owner.info.rstrip()}\n\n{entry}" if owner.info else entry
+        owner.gap_counts.pop(question, None)
+        self.save()
+        return [Out(tg, s["gap_ai_done"])]
+
+    def gap_ai_reject(self, tg: int, lang: str, digest: str) -> list:
+        from app.bot.assistant import Out
+
+        self.store.owner(tg).gap_suggestions.pop(digest, None)
+        self.save()
+        return [Out(tg, _s(lang)["gap_ai_rejected"])]
 
     @staticmethod
     def last_day(owner: Owner) -> str:
