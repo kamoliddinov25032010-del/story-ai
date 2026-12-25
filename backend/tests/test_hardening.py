@@ -59,6 +59,7 @@ def test_drafts_survive_restart(tmp_path):
         bot, user = await setup(tmp_path, [YES])
         [draft] = await ask(bot)
         bot.save()
+        bot.flush()  # the hard write, as the bot does after each customer message
         data = draft.buttons[0][0][1]
         reopened = AssistantStore(str(tmp_path / "a.json"))
         assert len(reopened.drafts) == 1

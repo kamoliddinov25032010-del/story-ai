@@ -103,6 +103,7 @@ class AssistantStore:
         self.drafts: dict[str, Draft] = {}  # pending replies waiting for the owner's "send"
         self.feedback: list[dict] = []  # {telegram_id, name, text, at}
         self.payment_log: list[dict] = []  # {telegram_id, stars, days, source, at, charge}
+        self.histories: dict[str, list] = {}  # "owner:chat" -> last messages as [role, text]
         self._dirty = False
         self._last_write = float("-inf")
         if db is not None and db.count("owners") > 0:
@@ -121,6 +122,7 @@ class AssistantStore:
         self.feedback = data.get("feedback", [])
         self.growth = data.get("growth", {})
         self.payment_log = data.get("payment_log", [])
+        self.histories = data.get("histories", {})
 
     def _from_tables(self, db) -> None:
         self.owners = {int(k): Owner(**row) for k, row in db.load("owners").items()}
@@ -130,6 +132,7 @@ class AssistantStore:
         self.feedback = [row for _, row in sorted(db.load("feedback").items(), key=lambda kv: int(kv[0]))]
         self.payment_log = [row for _, row in sorted(db.load("payment_log").items(), key=lambda kv: int(kv[0]))]
         self.growth = db.load("growth").get("all", {})
+        self.histories = db.load("histories")
 
     def owner(self, telegram_id: int) -> Owner:
         return self.owners.setdefault(telegram_id, Owner(telegram_id))
@@ -160,13 +163,15 @@ class AssistantStore:
                 "feedback": {str(i): row for i, row in enumerate(self.feedback)},
                 "payment_log": {str(i): row for i, row in enumerate(self.payment_log)},
                 "growth": {"all": self.growth},
+                "histories": self.histories,
             })
             return
         data = json.dumps({"owners": [asdict(o) for o in self.owners.values()],
                            "payments": sorted(self.payments),
                            "groups": [asdict(g) for g in self.groups.values()],
                            "drafts": {k: asdict(d) for k, d in self.drafts.items()},
-                           "feedback": self.feedback, "growth": self.growth, "payment_log": self.payment_log},
+                           "feedback": self.feedback, "growth": self.growth, "payment_log": self.payment_log,
+                           "histories": self.histories},
                           ensure_ascii=False)
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)

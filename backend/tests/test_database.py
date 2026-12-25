@@ -53,6 +53,7 @@ class DatabaseTests(unittest.TestCase):
         store.payments.add("charge-1")
         store.payment_log.append({"telegram_id": 7, "stars": 150})
         store.growth = {"prices": {"start": 80}}
+        store.histories = {"7:99": [["customer", "salom"]]}
         store.save()  # marks the data as changed and writes it
         store.flush()
         db.close()
@@ -65,6 +66,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(again.payments, {"charge-1"})
         self.assertEqual(again.payment_log, [{"telegram_id": 7, "stars": 150}])
         self.assertEqual(again.growth, {"prices": {"start": 80}})
+        self.assertEqual(again.histories, {"7:99": [["customer", "salom"]]})
 
     def test_json_data_is_migrated_on_first_start(self):
         json_path = self.dir / "assistant.json"

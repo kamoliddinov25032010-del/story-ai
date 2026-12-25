@@ -87,6 +87,9 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._notified: set[tuple[int, str]] = set()
         self._seen: dict[tuple[int, int], float] = {}  # last activity per customer chat, for pruning
         self._customer_hits: dict[tuple[int, int], deque] = defaultdict(deque)
+        for name, rows in self.store.histories.items():
+            owner_id, chat_id = name.split(":", 1)
+            self._history[(int(owner_id), int(chat_id))].extend(tuple(pair) for pair in rows)
         self._waiting_feedback: set[int] = set()
         self._waiting_faq: dict[int, str] = {}
         self.init_fun()
@@ -112,7 +115,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if draft.connection_id != owner.connection_id or not owner.can_reply:
             return "not_connected", None
         del self._drafts[draft_id]
-        self._history[(tg, draft.chat_id)].append(("owner", draft.text))
+        self._remember((tg, draft.chat_id), "owner", draft.text)
         self.count_answer(owner)
         return "ok", Out(draft.chat_id, draft.text, connection_id=draft.connection_id)
 
@@ -311,7 +314,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 return [Out(tg, t(lang, "draft_dropped"))]
             if draft.connection_id != owner.connection_id or not owner.can_reply:
                 return [Out(tg, t(lang, "not_connected"))]
-            self._history[(tg, draft.chat_id)].append(("owner", draft.text))
+            self._remember((tg, draft.chat_id), "owner", draft.text)
             self.count_answer(owner)
             return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"))]
         if prefix == "qz":
@@ -360,9 +363,19 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         return self._flag_admin([Out(owner_tg.id, t(user.language_code, key), menu=user.language_code)])
 
     async def on_customer_message(self, connection_id: str, chat_id: int, sender_id: int, sender_name: str,
-                                  text: str, by_bot: bool = False, delay: float = 0.0) -> list[Out]:
+                                  text: str, by_bot: bool = False, delay: float = 0.0,
+                                  kind: str = "text") -> list[Out]:
+        """Every customer message is read and kept in the chat history, even when no reply goes out.
+
+        A message the bot does not answer goes to the owner's question list and the owner is told,
+        so nothing is dropped silently. Only states the owner chose (bot off, owner took over, mute,
+        work hours) stay quiet, and the message is still kept.
+        """
         owner = self.store.by_connection(connection_id)
-        if owner is None or by_bot:
+        if owner is None:
+            log.error("customer message for an unknown business connection (kind=%s)", kind)
+            return []
+        if by_bot:
             return []
         key = (owner.telegram_id, chat_id)
         text = (text or "").strip()[:MESSAGE_MAX]
@@ -370,51 +383,60 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             self._paused[key] = self._clock() + OWNER_PAUSE_SECONDS
             self._latest[key] = self._latest.get(key, 0) + 1  # cancels a reply being prepared
             if text:
-                self._history[key].append(("owner", text))
+                self._remember(key, "owner", text)
             return []
-        if not text or owner.mode == "off" or not (owner.info or owner.quick) or not owner.can_reply:
-            return []
-        if self.is_paused(owner) or self._paused.get(key, 0) > self._clock():
-            return []
-        if self.live_mutes(owner).get(str(chat_id), 0):  # the owner took this chat over for a while
-            return []
-        self._seen[key] = self._clock()
-
+        who = (sender_name or "?")[:60]
+        unreadable = not text  # voice note, sticker, photo without a caption: the AI cannot read it
+        if unreadable:
+            text = f"[{kind or 'media'}]"
         history = list(self._history[key])
-        self._history[key].append(("customer", text))
-        number = self._latest[key] = self._latest.get(key, 0) + 1
-        if delay:
-            await asyncio.sleep(delay)
-        if self._latest[key] != number:  # a newer message will be answered instead
-            return []
-
+        self._remember(key, "customer", text)
         user = await self.services.users.get_by_telegram_id(owner.telegram_id)
         if user is None or user.is_banned:
             return []
         lang = user.language_code
+        if (owner.mode == "off" or self.is_paused(owner) or self._paused.get(key, 0) > self._clock()
+                or self.live_mutes(owner).get(str(chat_id), 0)):
+            return []  # the owner chose this state: kept in history, nothing sent
+        self._seen[key] = self._clock()
+        if not owner.can_reply:
+            return self._needs_owner(owner, lang, connection_id, chat_id, who, text)
+        if unreadable or not (owner.info or owner.quick):
+            return self._needs_owner(owner, lang, connection_id, chat_id, who, text)
+
+        number = self._latest[key] = self._latest.get(key, 0) + 1
+        if delay:
+            await asyncio.sleep(delay)
+        if self._latest[key] != number:  # a newer message will be answered instead, with this one in its history
+            return []
+
         premium = await self.is_premium(user)
         if premium and owner.reply_when and owner.work_start >= 0:
             if in_work_hours(owner, self.local_now()) != (owner.reply_when == "inside"):
-                return []
+                return []  # the owner asked for no replies at this time: kept in history
         who = (sender_name or "?")[:60]
         ready = quick_answer(owner, text) if premium else ""
         if ready:  # written by the owner: no AI call, no quota
             return self._answer(owner, lang, connection_id, chat_id, who, text, ready)
-        if not owner.info:
-            return []
-        if not self._customer_allowed(key):
+        if not owner.info:  # quick answers only, and this question is not among them
+            return self._needs_owner(owner, lang, connection_id, chat_id, who, text)
+        if not self._customer_allowed(key):  # hourly limit for this chat: no reply, but the owner sees the question
+            self.count_unanswered(owner, who, text)
+            self.add_question(owner, chat_id, connection_id, who, text)
             return []
         try:
             await self.services.usage.consume(user.id, "reply")
         except QuotaExceeded:
-            return self._notify_once(owner.telegram_id, lang, "quota")
+            return self._needs_owner(owner, lang, connection_id, chat_id, who, text) + \
+                self._notify_once(owner.telegram_id, lang, "quota")
         try:
             result = (await self.services.ai.generate_reply(
                 owner.info, history, text, owner.tone if premium else "normal")).data
         except Exception:
             await self.services.usage.refund(user.id, "reply")
             log.exception("reply failed owner=%s", owner.telegram_id)
-            return self._notify_once(owner.telegram_id, lang, "ai_down")
+            return self._needs_owner(owner, lang, connection_id, chat_id, who, text) + \
+                self._notify_once(owner.telegram_id, lang, "ai_down")
         if self._latest[key] != number:  # a newer message arrived meanwhile: this answer is never sent
             await self.services.usage.refund(user.id, "reply")
             return []
@@ -424,11 +446,22 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             log.warning("unsafe reply blocked owner=%s", owner.telegram_id)
             result = result.model_copy(update={"can_answer": False})
         if not result.can_answer or not result.reply:
-            self.count_unanswered(owner, who, text)
-            qid = self.add_question(owner, chat_id, connection_id, who, text)
-            return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text),
-                        buttons=[[(t(lang, "b_answer"), f"aq:{qid}")]])]
+            return self._needs_owner(owner, lang, connection_id, chat_id, who, text)
         return self._answer(owner, lang, connection_id, chat_id, who, text, result.reply)
+
+    def _needs_owner(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str,
+                     text: str) -> list[Out]:
+        """The bot leaves this customer to the owner: counted as unanswered, queued, and the owner is told."""
+        self.count_unanswered(owner, who, text)
+        qid = self.add_question(owner, chat_id, connection_id, who, text)
+        return [Out(owner.telegram_id, t(lang, "needs_you", who=who, message=text),
+                    buttons=[[(t(lang, "b_answer"), f"aq:{qid}")]])]
+
+    def _remember(self, key: tuple[int, int], role: str, text: str) -> None:
+        """Last messages of a customer chat, kept in the store so they survive a restart."""
+        self._history[key].append((role, text))
+        self.store.histories[f"{key[0]}:{key[1]}"] = [list(pair) for pair in self._history[key]]
+        self.store.save()
 
     def _customer_allowed(self, key: tuple[int, int]) -> bool:
         now = self._clock()
@@ -459,7 +492,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
     def _answer(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str, text: str,
                 reply: str) -> list[Out]:
         if owner.mode == "auto":
-            self._history[(owner.telegram_id, chat_id)].append(("owner", reply))
+            self._remember((owner.telegram_id, chat_id), "owner", reply)
             self.count_answer(owner)
             return [Out(chat_id, reply, connection_id=connection_id)]
         draft_id = uuid.uuid4().hex[:16]

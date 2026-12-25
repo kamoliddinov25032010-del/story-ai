@@ -204,14 +204,19 @@ async def on_connection(connection: BusinessConnection, bot: Bot, assistant: Ass
 async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
     connection_id = message.business_connection_id
     if assistant.store.by_connection(connection_id) is None:  # the connection update can be missed
-        await _connect(bot, assistant, await bot.get_business_connection(connection_id), announce=False)
+        try:
+            await _connect(bot, assistant, await bot.get_business_connection(connection_id), announce=False)
+        except Exception:
+            log.exception("could not load business connection %s; the message is still processed", connection_id)
     sender = message.from_user
     if sender is None or sender.is_bot:
         return
     outs = await assistant.on_customer_message(
         connection_id, message.chat.id, sender.id, sender.full_name, message.text or message.caption or "",
-        by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds)
-    assistant.save()
+        by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds,
+        kind=message.content_type)
+    assistant.save()  # marks everything changed by this message (drafts, questions, history) ...
+    assistant.flush()  # ... and writes it now, not on the throttled schedule
     await send(bot, outs)
 
 

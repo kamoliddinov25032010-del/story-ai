@@ -87,12 +87,17 @@ def test_only_latest_of_quick_messages_is_answered(tmp_path):
 def test_failure_refunds_and_quota_notifies_once(tmp_path):
     async def go():
         bot, user = await setup(tmp_path, [ProviderError("x")])
-        [out] = await ask(bot)
-        assert out.text == t("uz", "ai_down") and await used(bot, user) == 0
+        outs = await ask(bot)
+        # the owner gets the customer's question and the one-time AI notice; nothing is silently dropped
+        assert [o.text for o in outs][1:] == [t("uz", "ai_down")] and await used(bot, user) == 0
+        assert outs[0].text == t("uz", "needs_you", who="Vali", message="narxi?")
         for _ in range(30):
             await bot.services.usage.consume(user.id, "reply")
-        assert (await ask(bot))[0].text == t("uz", "quota")
-        assert await ask(bot) == []
+        second = await ask(bot)
+        assert [o.text for o in second][1:] == [t("uz", "quota")]
+        third = await ask(bot)
+        assert len(third) == 1 and third[0].text.startswith(t("uz", "needs_you", who="Vali", message="")[:5])
+        assert len(bot.store.owner(OWNER).questions) == 3
 
     asyncio.run(go())
 
