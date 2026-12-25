@@ -1,15 +1,18 @@
 """Run the bot with long polling:  python -m app.bot.run
 
 Run exactly ONE bot instance per token (Telegram allows one polling consumer).
-No Mini App and no database are required: without Supabase the bot keeps its
-data in DATA_FILE.
+All data is kept in DATA_FILE (plus assistant.json next to it). A second process
+using the same DATA_FILE is refused at startup, so the two files cannot be
+overwritten by two writers.
 """
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import logging
 import os
 import signal
+import sys
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
@@ -22,6 +25,7 @@ from app.config import Settings, load_dotenv
 from app.container import build_services
 from app.miniapp.api import MiniApi
 from app.miniapp.server import start as start_miniapp
+from app.singleton import single_instance_lock
 
 COMMANDS = [("start", "Menu"), ("stats", "📊 Statistika")]  # everything else is on the keyboard buttons
 
@@ -48,8 +52,13 @@ async def main() -> None:
     settings.validate_bot()
     logging.basicConfig(level=settings.log_level)
     log = logging.getLogger("storyai.bot")
-    # httpx logs full request URLs at INFO, and the YouTube key is part of the URL
+    # httpx logs full request URLs at INFO; keep provider and API URLs out of the logs
     logging.getLogger("httpx").setLevel(logging.WARNING)
+
+    lock = single_instance_lock(settings.data_file)
+    if lock is None:
+        log.error("another bot process already uses DATA_FILE=%s; stopping", settings.data_file)
+        sys.exit(1)
 
     services = build_services(settings, persist=True)
     if not services.ai.text_configured:
@@ -68,7 +77,22 @@ async def main() -> None:
     miniapp_port = os.environ.get("MINIAPP_PORT", "")
     if miniapp_port.isdecimal():  # the Mini App runs next to the bot and shares its store
         prices = {"start": 75, "plus": settings.premium_stars, "business": 400}
-        start_miniapp(MiniApi(store, prices), settings.telegram_bot_token,
+        loop = asyncio.get_running_loop()
+
+        def on_loop(fn):
+            # Mini App requests arrive on an HTTP thread; the store is only touched on the bot's loop
+            done: concurrent.futures.Future = concurrent.futures.Future()
+
+            def call():
+                try:
+                    done.set_result(fn())
+                except BaseException as exc:
+                    done.set_exception(exc)
+
+            loop.call_soon_threadsafe(call)
+            return done.result(timeout=60)
+
+        start_miniapp(MiniApi(store, prices, runner=on_loop), settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))
     # Railway stops a container with SIGTERM: cancel this coroutine so the finally block below saves the data

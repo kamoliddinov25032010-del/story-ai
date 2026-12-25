@@ -40,3 +40,13 @@ Shuningdek `"plus"` va `"pro"` nomlari aralashgan: Mini App'da "Pro" ko'rinadi, 
 
 ## Xulosa
 Auth, ma'lumot izolyatsiyasi va sirlarni boshqarish yaxshi. Production'dan oldin: 1-chi muammoni tuzatish va Business/Stars oqimini haqiqiy akkauntda sinash.
+
+## Tuzatish holati
+1. Parallel kirish: tuzatildi. Mini App so'rovlari endi bot event loop'ida bajariladi (`backend/app/bot/run.py`, `backend/app/miniapp/api.py`).
+2. Bitta DATA_FILE, ikki jarayon: tuzatildi. Ikkinchi jarayon `DATA_FILE.lock` qulfi tufayli ishga tushmaydi (`backend/app/singleton.py`). Windows'da tekshiruv yo'q.
+3. Noto'g'ri plan: "plus"/"pro" nomlari ataylab shunday (`plans.py` izohida tushuntirilgan). Noma'lum to'langan plan endi xato sifatida logga yoziladi (`handlers.py`).
+4. Mini App HTTP: README'ga HTTPS reverse proxy talabi qo'shildi.
+5. Provider xatosi: javob tanasi log'ga yozilmaydi, faqat HTTP status (`backend/app/ai/providers.py`).
+6. Eski izohlar (Supabase, YouTube): olib tashlandi.
+
+Testlar: 116 passed (2 ta yangi regressiya testi qo'shildi: `backend/tests/test_review_fixes.py`).

@@ -24,11 +24,12 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Haqiqiy Telegram Business ulanishi va Stars to'lovi bilan to'liq sinalmagan.
 - Premium avtomatik uzaymaydi. Admin `/refund <id>` oxirgi Stars to'lovini qaytaradi va Premiumni olib tashlaydi.
 - Mijoz xabarlari tanlangan AI xizmatiga yuboriladi. Javobda egasi matnida yo'q narx, telefon yoki vaqt bo'lsa, javob yuborilmaydi va egasiga uzatiladi.
-- Ma'lumot bitta fayl (`DATA_FILE`) da saqlanadi: bitta replica ishlating.
+- Ma'lumot bitta fayl (`DATA_FILE`) da saqlanadi: bitta replica ishlating. Bir `DATA_FILE` ni ikkinchi jarayon ishlatsa, u ishga tushmaydi (`DATA_FILE.lock` qulfi; Windows'da bu tekshiruv yo'q).
 
 ## Mini App (qora-oq boshqaruv paneli)
 Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guruhlar, kunlik post, tariflar va mijozlar. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi.
-- Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Serverni HTTPS domen orqali tashqariga chiqaring.
+- Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Server o'zi HTTPS qilmaydi: uni faqat HTTPS domen (reverse proxy yoki Railway domeni) orqali tashqariga chiqaring, portni to'g'ridan-to'g'ri ochiq qoldirmang.
+- Mini App so'rovlari bot bilan bir xil ma'lumotni o'zgartiradi, shuning uchun ular bot event loop'ida bajariladi (parallel yozish yo'q).
 - @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.
 - Har bir so'rov Telegram initData imzosi bilan tekshiriladi. Boshqa eganing ma'lumotiga kirish 404 qaytaradi.
 - Mini App'da javob loyihasini saqlash, rad etish, savolni yopish, bilim bazasi, ish vaqti, rejim, guruh sozlamalari va kunlik post ishlaydi. Yuborish va tarif sotib olish botda qoladi.

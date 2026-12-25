@@ -56,10 +56,13 @@ def _text(body: dict, key: str, limit: int, required: bool = False) -> str:
 
 
 class MiniApi:
-    def __init__(self, store: AssistantStore, prices: dict[str, int], now: Callable[[], float] = time.time):
+    def __init__(self, store: AssistantStore, prices: dict[str, int], now: Callable[[], float] = time.time,
+                 runner: Callable[[Callable[[], object]], object] | None = None):
         self.store = store
         self.defaults = prices  # the bot's price defaults, used until the owner sets their own
         self.now = now
+        # runs each call on the thread that owns the store (the bot's event loop in production)
+        self._runner = runner or (lambda fn: fn())
         self._lock = threading.Lock()
         self._routes = [
             ("GET", r"^/api/me$", self._me),
@@ -82,6 +85,9 @@ class MiniApi:
         ]
 
     def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
+        return self._runner(lambda: self._dispatch(method, path, body, uid))
+
+    def _dispatch(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
         for verb, pattern, fn in self._routes:
             match = re.match(pattern, path)
             if verb == method and match:

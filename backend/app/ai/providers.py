@@ -69,7 +69,8 @@ class OpenAICompatTextProvider:
             raise ProviderError(f"{self.name}: request failed: {type(exc).__name__}") from exc
 
         if resp.status_code != 200:
-            raise ProviderError(f"{self.name}: HTTP {resp.status_code} {str(getattr(resp, 'text', ''))[:200]}")
+            # the response body is not logged: it may echo back request or account details
+            raise ProviderError(f"{self.name}: HTTP {resp.status_code}")
         try:
             data = resp.json()
             text = data["choices"][0]["message"]["content"]

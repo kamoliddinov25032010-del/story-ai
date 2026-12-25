@@ -230,8 +230,10 @@ async def on_paid(message: Message, bot: Bot, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
     payment = message.successful_payment
     plan = payment.invoice_payload.removeprefix(PAYLOAD)
-    outs = await assistant.grant_premium(user, payment.telegram_payment_charge_id,
-                                         plan if plan in SOLD else "pro", payment.total_amount)
+    if plan not in SOLD:  # pre-checkout accepts only sold plans; a paid unknown plan needs a look
+        logging.getLogger("storyai.bot").error("paid unknown plan %r by %s, granting Pro", plan, user.telegram_id)
+        plan = "pro"
+    outs = await assistant.grant_premium(user, payment.telegram_payment_charge_id, plan, payment.total_amount)
     assistant.flush()  # before the confirmation: the purchase must not be lost
     await send(bot, outs)
 
