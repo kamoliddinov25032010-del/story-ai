@@ -10,8 +10,10 @@ from __future__ import annotations
 import re
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Callable
 
+from app.bot.engagement import TEMPLATES, digest_numbers, gap_key, repeated_questions
 from app.bot.store import AssistantStore
 
 MAX_INFO = 8000
@@ -91,6 +93,11 @@ class MiniApi:
             ("GET", r"^/api/tariffs$", self._tariffs),
             ("GET", r"^/api/customers$", self._customers),
             ("POST", r"^/api/customers/(-?\d+)/note$", self._customer_note),
+            ("GET", r"^/api/digest$", self._digest),
+            ("GET", r"^/api/templates$", self._templates),
+            ("POST", r"^/api/templates/([1-4])$", self._template_apply),
+            ("GET", r"^/api/gaps$", self._gaps),
+            ("POST", r"^/api/gaps/answer$", self._gap_answer),
         ]
 
     def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
@@ -176,6 +183,35 @@ class MiniApi:
     def _kb_get(self, uid: int, body: dict) -> dict:
         return {"info": self.store.owner(uid).info}
 
+    def _digest(self, uid: int, body: dict) -> dict:
+        return digest_numbers(self.store.owner(uid), datetime.now(timezone.utc))
+
+    def _templates(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        return {"busy": bool(owner.info),
+                "items": [{"key": key, "title": title, "info": info} for key, (title, info) in TEMPLATES.items()]}
+
+    def _template_apply(self, uid: int, body: dict, key: str) -> dict:
+        owner = self.store.owner(uid)
+        if owner.info:  # never overwrite what the owner already wrote
+            raise ApiError(409, "Bilim bazasida matn bor. Shablonni qo'llash uchun avval uni bo'shating.")
+        owner.info = TEMPLATES[key][1]
+        return self._saved({"ok": True})
+
+    def _gaps(self, uid: int, body: dict) -> dict:
+        return {"items": repeated_questions(self.store.owner(uid))}
+
+    def _gap_answer(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        question = _text(body, "question", 200, required=True)
+        answer = _text(body, "answer", 1000, required=True)
+        entry = f"Savol: {question}\nJavob: {answer}"
+        if len(owner.info) + len(entry) + 2 > MAX_INFO:
+            raise ApiError(400, "Bilim bazasi to'lib qoldi. Matnni qisqartiring.")
+        owner.info = f"{owner.info.rstrip()}\n\n{entry}" if owner.info else entry
+        owner.gap_counts.pop(gap_key(question), None)  # answered, so it stops showing up
+        return self._saved({"ok": True})
+
     def _kb_set(self, uid: int, body: dict) -> dict:
         self.store.owner(uid).info = _text(body, "info", MAX_INFO)
         return self._saved({"ok": True})
@@ -191,7 +227,9 @@ class MiniApi:
                 "unanswered": len(owner.unanswered), "mode": owner.mode,
                 "rate_week": round(100 * week_answered / handled) if handled else None,
                 "days": [{"day": day, "count": count} for day, count in days],
-                "missed_days": [{"day": day, "count": count} for day, count in sorted(owner.unanswered_days.items())]}
+                "missed_days": [{"day": day, "count": count} for day, count in sorted(owner.unanswered_days.items())],
+                "digest": digest_numbers(owner, datetime.now(timezone.utc)),
+                "gaps": repeated_questions(owner)}
 
     def _mode(self, uid: int, body: dict) -> dict:
         mode = body.get("mode")

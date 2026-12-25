@@ -113,6 +113,28 @@ def gap_key(text: str) -> str:
     return key if len(key) >= 4 else ""
 
 
+def digest_numbers(owner: Owner, now: datetime) -> dict:
+    """Last seven days in plain numbers; shared by the bot's digest and the Mini App."""
+    since = (now - timedelta(days=7)).strftime("%Y-%m-%d")
+    answered = sum(count for day, count in owner.days.items() if day >= since)
+    missed = sum(count for day, count in owner.unanswered_days.items() if day >= since)
+    handled = answered + missed
+    top = sorted(owner.gap_counts.items(), key=lambda kv: -kv[1])[:3]
+    return {
+        "answered": answered,
+        "missed": missed,
+        "rate": round(100 * answered / handled) if handled else None,
+        "hours": round(answered * MINUTES_PER_ANSWER / 60, 1),
+        "top": [{"question": q, "count": n} for q, n in top],
+    }
+
+
+def repeated_questions(owner: Owner, limit: int = 10) -> list[dict]:
+    """Questions the bot could not answer, most asked first."""
+    top = sorted(owner.gap_counts.items(), key=lambda kv: -kv[1])[:limit]
+    return [{"question": q, "count": n} for q, n in top if n >= 2]
+
+
 class EngagementFeatures:
     def note_customer_chat(self, owner: Owner, chat_id: int, who: str, text: str) -> None:
         """Remember the last customer message of a chat, until the owner answers it."""
@@ -133,15 +155,11 @@ class EngagementFeatures:
 
     def digest_text(self, owner: Owner, lang: str, now: datetime) -> str:
         s = _s(lang)
-        since = (now - timedelta(days=7)).strftime("%Y-%m-%d")
-        answered = sum(count for day, count in owner.days.items() if day >= since)
-        missed = sum(count for day, count in owner.unanswered_days.items() if day >= since)
-        handled = answered + missed
-        rate = f"{round(100 * answered / handled)}%" if handled else s["none"]
-        top = sorted(owner.gap_counts.items(), key=lambda kv: -kv[1])[:3]
-        top_text = "\n".join(f"• {q} ({n})" for q, n in top) or s["none"]
-        return s["digest"].format(answered=answered, missed=missed, rate=rate,
-                                  hours=round(answered * MINUTES_PER_ANSWER / 60, 1), top=top_text)
+        figures = digest_numbers(owner, now)
+        rate = f"{figures['rate']}%" if figures["rate"] is not None else s["none"]
+        top_text = "\n".join(f"• {row['question']} ({row['count']})" for row in figures["top"]) or s["none"]
+        return s["digest"].format(answered=figures["answered"], missed=figures["missed"], rate=rate,
+                                  hours=figures["hours"], top=top_text)
 
     def engagement_tick(self, owner: Owner, lang: str, now: datetime) -> list:
         """Called about once a minute from the scheduler. Each alert is sent once."""

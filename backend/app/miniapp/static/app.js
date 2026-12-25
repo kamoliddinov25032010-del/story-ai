@@ -111,6 +111,14 @@
       <p class="hint">Yuborish botdagi ✅ tugmasi orqali amalga oshadi.</p>`;
   }
 
+  // Shablon kalitlari: matn serverdan qo'llanadi, bu yerda faqat tugma nomlari
+  const TEMPLATE_KEYS = [
+    { key: "1", title: "Kurs" },
+    { key: "2", title: "Go'zallik salon" },
+    { key: "3", title: "Do'kon" },
+    { key: "4", title: "Klinika" },
+  ];
+
   async function renderKb() {
     const data = await api("GET", "/kb");
     return `
@@ -118,6 +126,9 @@
         <h2>Bilim bazasi</h2>
         <p class="hint">Bot javoblari shu matn asosida tuziladi.</p>
         <div class="meter">${meter(data.info)}</div>
+        ${data.info ? "" : `
+          <p class="hint">Bilim bazasi bo'sh. Tayyor shablonni bir bosishda qo'llang, keyin o'zgartiring.</p>
+          <div class="chips">${TEMPLATE_KEYS.map((k) => `<button class="btn" type="button" data-act="apply-tpl" data-key="${k.key}">${esc(k.title)}</button>`).join("")}</div>`}
         <form data-form="kb">
           <div class="chips">${Object.keys(TEMPLATES).map((k) => `<button class="seg" type="button" data-act="tpl" data-tpl="${k}">+ ${k}</button>`).join("")}</div>
           <textarea name="info" rows="12" maxlength="8000">${esc(data.info)}</textarea>
@@ -167,6 +178,26 @@
         <div class="chart">${missBars}</div>
       </section>
       <section class="card rise" style="--i:7">
+        <h2>Haftalik xulosa</h2>
+        <div class="stats digest">
+          <div class="stat"><b>${esc(s.digest.answered)}</b><span>Javob</span></div>
+          <div class="stat"><b>${esc(s.digest.missed)}</b><span>Javobsiz</span></div>
+          <div class="stat"><b>${s.digest.rate == null ? "—" : esc(s.digest.rate) + "%"}</b><span>Ulush</span></div>
+          <div class="stat"><b>${esc(s.digest.hours)}</b><span>Soat tejaldi</span></div>
+        </div>
+        <p class="hint">Har dushanba 09:00 da botdan ham shu xulosa keladi.</p>
+      </section>
+      <section class="card rise" style="--i:8">
+        <h2>Takrorlanuvchi savollar</h2>
+        <p class="hint">Bot javob bera olmagan savollar. Javobni yozsangiz, u bilim bazasiga qo'shiladi.</p>
+        ${s.gaps.length ? s.gaps.map((g, i) => `
+          <form data-form="gap" data-q="${esc(g.question)}" class="note-form">
+            <div class="row"><span class="who">${esc(g.question)}</span><span class="chip warn">${esc(g.count)} marta</span></div>
+            <textarea name="answer" rows="2" maxlength="1000" placeholder="Javob..." required></textarea>
+            <div class="row"><button class="btn primary" type="submit">Bilim bazasiga qo'shish</button></div>
+          </form>`).join("") : empty("Takrorlanuvchi savol yo'q")}
+      </section>
+      <section class="card rise" style="--i:9">
         <h2>Javob rejimi</h2>
         <div class="seg-row">${modes}</div>
       </section>`;
@@ -485,6 +516,15 @@
     if (act === "retry") return void show(current);
     if (act === "go") return void show(el.dataset.go);
     if (act === "sort") { byCount = !byCount; return void show(current, true); }
+    if (act === "apply-tpl") {
+      try {
+        await api("POST", `/templates/${el.dataset.key}`);
+        toast("Shablon qo'llandi");
+        return void show(current, true);
+      } catch (err) {
+        return void toast(err.message, false);
+      }
+    }
     if (act === "tpl") {
       const t = view.querySelector('[name="info"]');
       t.value = (t.value.trim() ? t.value.trimEnd() + "\n\n" : "") + TEMPLATES[el.dataset.tpl];
@@ -560,6 +600,8 @@
         toast("Eslatma saqlandi");
       } else if (kind === "draft") {
         await api("POST", `/drafts/${id}/text`, { text: value("text") });
+      } else if (kind === "gap") {
+        await api("POST", "/gaps/answer", { question: form.dataset.q, answer: value("answer") });
       } else if (kind === "kb") {
         await api("POST", "/kb", { info: value("info") });
       } else if (kind === "schedule") {
