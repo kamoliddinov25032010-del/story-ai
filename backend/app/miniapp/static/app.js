@@ -79,7 +79,7 @@
       <article class="card rise" style="--i:${i}">
         <div class="card-head">
           <span class="who">${esc(d.who || "Mijoz")}</span>
-          <span class="chip">Javob loyihasi</span>
+          <span class="chip warn">Javob loyihasi</span>
         </div>
         ${d.question ? `<p class="quote">${esc(d.question)}</p>` : ""}
         <form data-form="draft" data-id="${esc(d.id)}">
@@ -96,7 +96,7 @@
       <article class="card rise" style="--i:${i + data.drafts.length}">
         <div class="card-head">
           <span class="who">${esc(q.who || "Mijoz")}</span>
-          <span class="chip">Javob kutilmoqda</span>
+          <span class="chip warn">Javob kutilmoqda</span>
         </div>
         <p class="quote">${esc(q.text)}</p>
         <div class="row">
