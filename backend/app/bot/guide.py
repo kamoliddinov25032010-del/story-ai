@@ -276,11 +276,13 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 
 • 📅 Haftalik xulosa — javoblar, javobsiz savollar, javob ulushi va tejalgan vaqt. Statistika bo'limidagi «📅 Haftalik xulosa» tugmasi bilan istalgan vaqt ko'rishingiz mumkin. Har dushanba xulosa o'zi keladi.
 
-• 💡 Takroriy savollar — mijozlar bir xil savolni 3 marta so'rasa va bilim bazasida javob bo'lmasa, bot sizga xabar beradi. Javobni /info orqali qo'shing.
+• 💡 Takroriy savollar — mijozlar bir xil savolni 3 marta so'rasa va bilim bazasida javob bo'lmasa, bot sizga xabar beradi. Javobni /info orqali qo'shing. «🤖 AI javob taslagi» tugmasi AI taslagini beradi. Taslak faqat sizga ko'rinadi, «Bilim bazasiga qo'shish» ni bossangizgina saqlanadi. Mijozlarga hech narsa o'zi yuborilmaydi.
 
 • ⏳ Sovib qolgan mijozlar — narx so'ragan va 48 soat javob olmagan mijoz uchun bot follow-up matni taklif qiladi. Matnni o'zingiz nusxalab yuborasiz, bot mijozga o'zi yozmaydi.
 
 • 📚 Tayyor shablonlar — bilim bo'limidagi «📚 Tayyor shablonlar» tugmasi: kurs, go'zallik salon, do'kon yoki klinika uchun tayyor matn. Shablon faqat bilim bazangiz bo'sh bo'lganda qo'shiladi.
+
+• 🎉 Yutuqlar — 10, 50, 100, 500, 1000 va 5000 ta javobda bot tabriklaydi va tejalgan vaqtni aytadi.
 
 • 🔎 Inline javoblar — istalgan chatda bot nomini va kalit so'zni yozsangiz (masalan «@bot narx»), sizning tayyor javoblaringiz chiqadi. Bu Telegram'ning o'z rejimi, shuning uchun matn orqali ishlaydi. BotFather'da inline rejim yoqilgan bo'lishi kerak.
 
