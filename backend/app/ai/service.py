@@ -52,6 +52,9 @@ def parse_json_object(text: str) -> dict:
     return value
 
 
+MIN_REPLY_CONFIDENCE = 60  # below this the owner is asked instead of the customer getting a guess
+
+
 class AIService:
     def __init__(self, text_providers: list[TextProvider], timeout_seconds: float = 60.0, invalid_retries: int = 1):
         self._text = text_providers
@@ -71,7 +74,12 @@ class AIService:
     async def generate_reply(self, info: str, history: list[tuple[str, str]], message: str,
                              tone: str = "normal") -> Generation[ReplyOutput]:
         system, user = reply_prompt(info, history, message, tone)
-        return await self._structured(system, user, ReplyOutput)
+        generation = await self._structured(system, user, ReplyOutput)
+        data = generation.data
+        # A reply the model is not sure of, or an empty one, is never offered to the customer.
+        if not data.can_answer or data.confidence < MIN_REPLY_CONFIDENCE or not data.reply.strip():
+            data = data.model_copy(update={"can_answer": False, "reply": ""})
+        return Generation(data, generation.provider, generation.input_tokens, generation.output_tokens)
 
     async def generate_chat(self, history: list[tuple[str, str]], message: str) -> str:
         """Free-text answer for the bot's /chat mode. `history` is (role, text) pairs, role 'user' or 'bot'."""
