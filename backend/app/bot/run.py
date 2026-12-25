@@ -61,7 +61,7 @@ async def main() -> None:
         log.error("another bot process already uses DATA_FILE=%s; stopping", settings.data_file)
         sys.exit(1)
 
-    db = Database(settings.database_file)
+    db = Database(settings.database_file) if settings.database_file else None  # JSON unless DATABASE_FILE is set
     services = build_services(settings, persist=True, db=db)
     if not services.ai.text_configured:
         log.warning("replies disabled: set TEXT_PROVIDER_* variables")
@@ -123,7 +123,8 @@ async def main() -> None:
         assistant.flush()  # synchronous first: data is on disk even if the awaits below fail
         await services.ai.aclose()
         await bot.session.close()
-        db.close()
+        if db is not None:
+            db.close()
 
 
 if __name__ == "__main__":
