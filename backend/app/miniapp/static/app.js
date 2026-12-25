@@ -263,6 +263,10 @@
           ${c.muted ? '<span class="chip">Jim</span>' : ""}
         </div>
         <p class="hint">${esc(c.last)}</p>
+        <form data-form="note" data-id="${esc(c.chat_id)}" class="note-form">
+          <input name="note" maxlength="500" placeholder="Shaxsiy eslatma (faqat siz ko'rasiz)" value="${esc(c.note || "")}">
+          <button class="btn" type="submit">Saqlash</button>
+        </form>
       </article>`).join("");
   }
 
@@ -538,7 +542,10 @@
     if (submit.disabled) return;
     submit.disabled = true;
     try {
-      if (kind === "draft") {
+      if (kind === "note") {
+        await api("POST", `/customers/${id}/note`, { note: value("note") });
+        toast("Eslatma saqlandi");
+      } else if (kind === "draft") {
         await api("POST", `/drafts/${id}/text`, { text: value("text") });
       } else if (kind === "kb") {
         await api("POST", "/kb", { info: value("info") });

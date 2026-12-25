@@ -462,3 +462,6 @@ button:focus-visible, .check input:focus-visible { outline: 2px solid #fff; outl
 @media (prefers-reduced-motion: reduce) {
   .track i, ::view-transition-new(root) { animation: none; transition: none; }
 }
+
+.note-form { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
+.note-form input { flex: 1; min-width: 0; }

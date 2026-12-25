@@ -17,6 +17,8 @@ from app.bot.store import AssistantStore
 MAX_INFO = 8000
 MAX_DRAFT = 4000
 MAX_POST = 2000
+MAX_NOTE = 500
+MAX_NOTES = 500  # per owner; the oldest notes are dropped first
 MODES = ("off", "draft", "auto")
 GROUP_MODES = ("mention", "all", "off")
 REPLY_WHEN = ("", "inside", "outside")
@@ -88,6 +90,7 @@ class MiniApi:
             ("POST", r"^/api/groups/(-?\d+)/post$", self._group_post),
             ("GET", r"^/api/tariffs$", self._tariffs),
             ("GET", r"^/api/customers$", self._customers),
+            ("POST", r"^/api/customers/(-?\d+)/note$", self._customer_note),
         ]
 
     def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
@@ -268,6 +271,17 @@ class MiniApi:
                  for pid, name in PLANS]
         return {"plans": plans}
 
+    def _customer_note(self, uid: int, body: dict, chat: str) -> dict:
+        owner = self.store.owner(uid)
+        note = _text(body, "note", MAX_NOTE)
+        if note:
+            owner.customer_notes[chat] = note
+            while len(owner.customer_notes) > MAX_NOTES:  # dicts keep insertion order: drop the oldest
+                del owner.customer_notes[next(iter(owner.customer_notes))]
+        else:
+            owner.customer_notes.pop(chat, None)
+        return self._saved({"note": note})
+
     def _customers(self, uid: int, body: dict) -> dict:
         owner = self.store.owner(uid)
         now = self.now()
@@ -290,5 +304,6 @@ class MiniApi:
             touch(question.get("chat_id"), question.get("who", ""), question.get("text", ""))
         for row in people.values():
             row["muted"] = owner.muted_chats.get(row["chat_id"], 0) > now
+            row["note"] = owner.customer_notes.get(row["chat_id"], "")
         rows = sorted(people.values(), key=lambda row: -row["messages"])[:100]
         return {"customers": rows}

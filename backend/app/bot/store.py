@@ -67,6 +67,7 @@ class Owner:
     report_sent: str = ""
     days: dict[str, int] = field(default_factory=dict)  # answers per past day, for the weekly view
     paused_until: float = 0  # unix time
+    customer_notes: dict[str, str] = field(default_factory=dict)  # chat id -> owner's private note about the customer
     muted_chats: dict[str, float] = field(default_factory=dict)  # chat id -> unix time until which the bot stays silent
     questions: list[dict] = field(default_factory=list)  # customer questions waiting for the owner: id, chat_id, connection_id, who, text
     presets: dict[str, dict[str, str]] = field(default_factory=dict)  # profile templates
