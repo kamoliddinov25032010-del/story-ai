@@ -32,7 +32,7 @@ Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guru
 - Mini App so'rovlari bot bilan bir xil ma'lumotni o'zgartiradi, shuning uchun ular bot event loop'ida bajariladi (parallel yozish yo'q).
 - @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.
 - Har bir so'rov Telegram initData imzosi bilan tekshiriladi. Boshqa eganing ma'lumotiga kirish 404 qaytaradi.
-- Mini App'da javob loyihasini saqlash, rad etish, savolni yopish, bilim bazasi, ish vaqti, rejim, guruh sozlamalari va kunlik post ishlaydi. Yuborish va tarif sotib olish botda qoladi.
+- Mini App'da javob loyihasini saqlash, rad etish, savolni yopish, bilim bazasi, ish vaqti, rejim, guruh sozlamalari va kunlik post ishlaydi. Javob loyihasini Mini App'dan yuborish ham ishlaydi (`Yuborish` tugmasi). Tarif sotib olish botda qoladi.
 
 ## Testlar
 `cd backend && pip install -r requirements-dev.txt && pytest`

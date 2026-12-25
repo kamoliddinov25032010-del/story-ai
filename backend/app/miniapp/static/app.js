@@ -86,6 +86,7 @@
           <textarea name="text" rows="4" maxlength="4000">${esc(d.text)}</textarea>
           <div class="row">
             <button class="btn primary" type="submit">Saqlash</button>
+            <button class="btn" type="button" data-act="send" data-id="${esc(d.id)}">Yuborish</button>
             <button class="btn" type="button" data-act="copy">Nusxa olish</button>
             <button class="btn" type="button" data-act="discard" data-id="${esc(d.id)}">Rad etish</button>
           </div>
@@ -434,7 +435,12 @@
   async function runAction(el) {
     const act = el.dataset.act;
     const id = el.dataset.id;
-    if (act === "discard") {
+    if (act === "send") {
+      const form = el.closest("form");
+      const text = form ? form.querySelector('[name="text"]').value : undefined;
+      await api("POST", `/drafts/${id}/send`, text === undefined ? {} : { text });
+      toast("Javob yuborildi");
+    } else if (act === "discard") {
       await api("POST", `/drafts/${id}/discard`, {});
       toast("Javob loyihasi o'chirildi");
     } else if (act === "dismiss") {
@@ -505,9 +511,9 @@
         for (const key of unsaved.keys()) {
           if (act === "clear-schedule" && key.startsWith("schedule:")) unsaved.delete(key);
           if (act === "clear-post" && key.startsWith(`post:${el.dataset.id}:`)) unsaved.delete(key);
-          if (act === "discard" && form && key.startsWith(`draft:${el.dataset.id}:`)) unsaved.delete(key);
+          if ((act === "discard" || act === "send") && form && key.startsWith(`draft:${el.dataset.id}:`)) unsaved.delete(key);
         }
-        if (act === "discard" || act === "dismiss") {
+        if (act === "discard" || act === "dismiss" || act === "send") {
           el.closest(".card").classList.add("leave");
           await new Promise((done) => setTimeout(done, 280));
         }

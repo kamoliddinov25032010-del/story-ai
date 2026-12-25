@@ -57,17 +57,23 @@ def _text(body: dict, key: str, limit: int, required: bool = False) -> str:
 
 class MiniApi:
     def __init__(self, store: AssistantStore, prices: dict[str, int], now: Callable[[], float] = time.time,
-                 runner: Callable[[Callable[[], object]], object] | None = None):
+                 runner: Callable[[Callable[[], object]], object] | None = None,
+                 sender: Callable[[int, str], tuple[str, object]] | None = None,
+                 deliver: Callable[[object], None] | None = None):
         self.store = store
         self.defaults = prices  # the bot's price defaults, used until the owner sets their own
         self.now = now
         # runs each call on the thread that owns the store (the bot's event loop in production)
         self._runner = runner or (lambda fn: fn())
+        # sender(uid, draft_id) -> (status, outgoing message); deliver(message) sends it through Telegram
+        self._sender = sender
+        self._deliver = deliver
         self._lock = threading.Lock()
         self._routes = [
             ("GET", r"^/api/me$", self._me),
             ("GET", r"^/api/inbox$", self._inbox),
             ("POST", r"^/api/drafts/(\w+)/text$", self._draft_text),
+            ("POST", r"^/api/drafts/(\w+)/send$", self._draft_send),
             ("POST", r"^/api/drafts/(\w+)/discard$", self._draft_discard),
             ("POST", r"^/api/questions/(\w+)/dismiss$", self._question_dismiss),
             ("GET", r"^/api/kb$", self._kb_get),
@@ -135,6 +141,20 @@ class MiniApi:
     def _draft_text(self, uid: int, body: dict, draft_id: str) -> dict:
         draft = self._own_draft(uid, draft_id)
         draft.text = _text(body, "text", MAX_DRAFT, required=True)
+        return self._saved({"ok": True})
+
+    def _draft_send(self, uid: int, body: dict, draft_id: str) -> dict:
+        if self._sender is None or self._deliver is None:
+            raise ApiError(503, "Yuborish hozir o'chiq")
+        draft = self._own_draft(uid, draft_id)
+        if "text" in body:  # the owner may send the edited text without saving first
+            draft.text = _text(body, "text", MAX_DRAFT, required=True)
+        status, message = self._sender(uid, draft_id)
+        if status == "expired":
+            raise ApiError(404, "Topilmadi")
+        if status == "not_connected":
+            raise ApiError(409, "Biznes ulanishi yo'q yoki javob berish ruxsati yo'q")
+        self._deliver(message)  # the bot sends it on its own loop, after this response
         return self._saved({"ok": True})
 
     def _draft_discard(self, uid: int, body: dict, draft_id: str) -> dict:

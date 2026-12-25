@@ -100,6 +100,22 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self.services.save()
         self.store.save()
 
+    def send_draft(self, tg: int, draft_id: str) -> tuple[str, Out | None]:
+        """Approve a draft from the Mini App: returns ("ok", the customer message) or an error status.
+
+        The draft is kept when the business connection is not usable, so the owner can retry.
+        """
+        owner = self.store.owner(tg)
+        draft = self._drafts.get(draft_id)
+        if draft is None or draft.owner_id != tg:
+            return "expired", None
+        if draft.connection_id != owner.connection_id or not owner.can_reply:
+            return "not_connected", None
+        del self._drafts[draft_id]
+        self._history[(tg, draft.chat_id)].append(("owner", draft.text))
+        self.count_answer(owner)
+        return "ok", Out(draft.chat_id, draft.text, connection_id=draft.connection_id)
+
     def flush(self) -> None:
         """Write everything now. Used for payments, plan changes and shutdown."""
         self.services.flush()

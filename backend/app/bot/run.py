@@ -92,7 +92,18 @@ async def main() -> None:
             loop.call_soon_threadsafe(call)
             return done.result(timeout=60)
 
-        start_miniapp(MiniApi(store, prices, runner=on_loop), settings.telegram_bot_token,
+        async def deliver_one(out) -> None:
+            try:
+                await send(bot, [out], assistant)
+            except Exception:
+                log.exception("sending an approved draft failed")
+
+        def deliver(out) -> None:
+            loop.create_task(deliver_one(out))  # runs on the loop: the sender is called there
+
+        start_miniapp(MiniApi(store, prices, runner=on_loop,
+                              sender=assistant.send_draft, deliver=deliver),
+                      settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))
     # Railway stops a container with SIGTERM: cancel this coroutine so the finally block below saves the data
