@@ -29,6 +29,10 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 ## Mini App (qora-oq boshqaruv paneli)
 Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guruhlar, kunlik post, tariflar va mijozlar. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi.
 - Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Server o'zi HTTPS qilmaydi: uni faqat HTTPS domen (reverse proxy yoki Railway domeni) orqali tashqariga chiqaring, portni to'g'ridan-to'g'ri ochiq qoldirmang.
+- Qaytish uchun: har dushanba haftalik xulosa (javoblar, javob ulushi, tejalgan vaqt, ko'p so'ralgan savollar). Takroriy (3 marta) javobsiz savol uchun bilim bazasiga javob qo'shish taklifi. 48 soatdan beri narx so'ragan mijoz uchun follow-up matni taklifi (yuborilmaydi, egasi nusxalaydi).
+- `/shablon` buyrug'i: kurs, salon, do'kon yoki klinika uchun tayyor bilim bazasi (faqat bo'sh bazada).
+- Inline javoblar: istalgan chatda `@bot_nomi kalit` deb yozib, o'zingizning tayyor javoblaringizni qo'yish. BotFather'da `/setinline` ni yoqing.
+- Guruhda `/faq` tez-tez so'raladigan (tayyor) savollar ro'yxatini chiqaradi.
 - Bot har bir mijoz xabarini o'qiydi va saqlaydi, hatto javob bermasa ham. Ovozli xabar, stiker yoki javob bera olmagan savol egasiga "ga o'zingiz javob bering" deb yuboriladi va savollar navbatida turadi. Egasi o'zi yoqqan holatlar (bot o'chiq, egasi suhbatni o'zi olgan, ish vaqti) jim qoladi, lekin xabar tarixda saqlanadi.
 - Mini App so'rovlari bot bilan bir xil ma'lumotni o'zgartiradi, shuning uchun ular bot event loop'ida bajariladi (parallel yozish yo'q).
 - @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.

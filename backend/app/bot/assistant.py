@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from app.bot.engagement import EngagementFeatures
 from app.bot.fun import FunFeatures
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
 from app.bot.groups import GroupFeatures
@@ -67,7 +68,7 @@ class Out:
 
 
 class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures,
-                FunFeatures):
+                FunFeatures, EngagementFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
@@ -382,6 +383,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if sender_id == owner.telegram_id:  # the owner answered by hand
             self._paused[key] = self._clock() + OWNER_PAUSE_SECONDS
             self._latest[key] = self._latest.get(key, 0) + 1  # cancels a reply being prepared
+            self.note_owner_reply(owner, chat_id)
             if text:
                 self._remember(key, "owner", text)
             return []
@@ -391,6 +393,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             text = f"[{kind or 'media'}]"
         history = list(self._history[key])
         self._remember(key, "customer", text)
+        self.note_customer_chat(owner, chat_id, who, text)
         user = await self.services.users.get_by_telegram_id(owner.telegram_id)
         if user is None or user.is_banned:
             return []

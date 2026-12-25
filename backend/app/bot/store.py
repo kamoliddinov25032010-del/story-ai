@@ -87,6 +87,11 @@ class Owner:
     quiz_score: int = 0  # daily quiz points
     quiz_day: str = ""  # last day a point was taken (ISO date)
     quiz_streak: int = 0  # correct answers on consecutive days
+    digest_week: str = ""  # ISO week the weekly digest was sent for
+    gap_counts: dict[str, int] = field(default_factory=dict)  # normalised unanswered question -> times asked
+    gap_alerted: dict[str, str] = field(default_factory=dict)  # question -> ISO week it was reported in
+    open_chats: dict[str, dict] = field(default_factory=dict)  # chat id -> last customer message {at, who, text}
+    lead_alerted: dict[str, str] = field(default_factory=dict)  # chat id -> week a stale price lead was reported
     quiz_streak_day: str = ""  # day of the last correct answer
 
 

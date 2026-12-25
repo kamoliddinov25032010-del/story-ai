@@ -72,6 +72,7 @@ class PremiumFeatures:
         owner.unanswered = (owner.unanswered + [f"{who}: {message[:100]}"])[-UNANSWERED_MAX:]
         owner.unanswered_days[today] = owner.unanswered_days.get(today, 0) + 1
         owner.unanswered_days = dict(sorted(owner.unanswered_days.items())[-7:])
+        self.note_gap(owner, message)
 
     def report_text(self, owner: Owner, lang: str) -> str:
         self._today(owner)
@@ -203,7 +204,10 @@ class PremiumFeatures:
         for owner in list(self.store.owners.values()):
             owner.muted_chats = self.live_mutes(owner)  # expired mutes are forgotten
             user = await self.services.users.get_by_telegram_id(owner.telegram_id)
-            if user is None or user.is_banned or not await self.is_premium(user):
+            if user is None or user.is_banned:
+                continue
+            outs += self.engagement_tick(owner, user.language_code, now)  # digest and alerts: all owners
+            if not await self.is_premium(user):
                 continue
             lang = user.language_code
             outs += await self.expiry_reminder(user)

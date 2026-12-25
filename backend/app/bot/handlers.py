@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatPermissions, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
                            PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
@@ -19,6 +19,8 @@ from app.bot.ui_texts import SECTIONS
 from app.security.telegram_auth import TelegramUser
 
 log = logging.getLogger("storyai.bot")
+from aiogram.types import InlineQuery, InlineQueryResultArticle, InputTextMessageContent
+
 router = Router()
 router.message.filter(F.chat.type == ChatType.PRIVATE)
 PAYLOAD = "sub:"  # followed by the plan
@@ -256,6 +258,14 @@ STATS_TITLES = {"uz": ("So'nggi 7 kun", "Jami javob"), "ru": ("Последни�
                 "en": ("Last 7 days", "Total replies")}
 
 
+@router.message(F.chat.type == "private", Command("shablon"))
+async def on_template(message: Message, command: CommandObject, assistant: Assistant):
+    user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    reply = assistant.template_reply(user.telegram_id, user.language_code, (command.args or "").strip())
+    assistant.save()
+    await message.answer(reply)
+
+
 @router.message(F.chat.type == "private", Command("stats"))
 async def on_stats(message: Message, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
@@ -265,6 +275,28 @@ async def on_stats(message: Message, assistant: Assistant):
     top = max([count for _, count in days] + [1])
     rows = [f"{day[5:]}  {'▇' * round(count * 10 / top)} {count}" for day, count in days]
     await message.answer("\n".join([f"📊 {title}", "", *(rows or ["—"]), "", f"{total}: {owner.answered}"]))
+
+
+@groups.message(Command("faq"))
+async def on_group_faq(message: Message, assistant: Assistant):
+    group = assistant.store.groups.get(message.chat.id)
+    owner = assistant.store.owners.get(group.owner_id) if group else None
+    if owner is None:
+        return
+    user = await assistant.services.users.get_by_telegram_id(owner.telegram_id)
+    lang = user.language_code if user else "uz"
+    await message.answer(assistant.group_faq_text(owner, lang))
+
+
+@router.inline_query()
+async def on_inline(query: InlineQuery, assistant: Assistant):
+    """@botname keyword in any chat: the owner's ready-made answers, sent as their own message."""
+    rows = assistant.inline_results(query.from_user.id, query.query)
+    results = [InlineQueryResultArticle(
+        id=str(index), title=keyword[:60], description=answer[:100],
+        input_message_content=InputTextMessageContent(message_text=answer[:4000]))
+        for index, (keyword, answer) in enumerate(rows)]
+    await query.answer(results, cache_time=0, is_personal=True)
 
 
 @router.message()
