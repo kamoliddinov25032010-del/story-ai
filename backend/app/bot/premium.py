@@ -15,6 +15,7 @@ NAME_MAX = 64
 QUICK_MAX, KEY_MAX, ANSWER_MAX = 30, 50, 1000
 UNANSWERED_MAX = 10
 REPORT_HOUR = 21  # local time
+MILESTONES = (10, 50, 100, 500, 1000, 5000)  # answer counts worth a short congratulation
 TONES = ("normal", "formal", "friendly", "short")
 HOURS = re.compile(r"^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$")
 
@@ -66,6 +67,8 @@ class PremiumFeatures:
     def count_answer(self, owner: Owner) -> None:
         self._today(owner)
         owner.answered += 1
+        if owner.answered in MILESTONES:  # the scheduler tells the owner about it, see engagement_tick
+            owner.milestones_due.append(owner.answered)
 
     def count_unanswered(self, owner: Owner, who: str, message: str) -> None:
         today = self._today(owner)

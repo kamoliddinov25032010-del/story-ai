@@ -54,6 +54,7 @@ STRINGS = {
         "btn_gap_ai": "🤖 AI javob taslagi",
         "btn_gap_ok": "✅ Bilim bazasiga qo'shish",
         "btn_gap_no": "❌ Rad etish",
+        "milestone": '🎉 {n} ta javob berildi! Bu taxminan {hours} soat vaqtingizni tejadi. Davom eting!',
         "gap_ai_none": "🤖 AI bu savolga bilim bazasidan javob topa olmadi. Javobni o'zingiz yozib /info orqali qo'shing.",
         "gap_ai_draft": "🤖 AI taslagi:\n\nSavol: {q}\nJavob: {a}\n\nBilim bazasiga qo'shilsinmi? Mijozlarga hech narsa yuborilmaydi.",
         "gap_ai_expired": "Bu taklif eskirgan. Savol yana takrorlansa, qayta urinib ko'ring.",
@@ -84,6 +85,7 @@ STRINGS = {
         "btn_gap_ai": "🤖 Черновик ответа от ИИ",
         "btn_gap_ok": "✅ Добавить в базу знаний",
         "btn_gap_no": "❌ Отклонить",
+        "milestone": '🎉 Бот ответил на {n} сообщений! Это примерно {hours} ч вашего времени. Так держать!',
         "gap_ai_none": "🤖 ИИ не нашёл ответа в базе знаний. Напишите ответ сами и добавьте через /info.",
         "gap_ai_draft": "🤖 Черновик ИИ:\n\nВопрос: {q}\nОтвет: {a}\n\nДобавить в базу знаний? Клиентам ничего не отправляется.",
         "gap_ai_expired": "Это предложение устарело. Попробуйте снова, когда вопрос повторится.",
@@ -114,6 +116,7 @@ STRINGS = {
         "btn_gap_ai": "🤖 AI draft answer",
         "btn_gap_ok": "✅ Add to knowledge base",
         "btn_gap_no": "❌ Reject",
+        "milestone": '🎉 {n} replies sent! That is about {hours} hours of your time saved. Keep going!',
         "gap_ai_none": "🤖 The AI found no answer in your knowledge base. Write one yourself and add it with /info.",
         "gap_ai_draft": "🤖 AI draft:\n\nQuestion: {q}\nAnswer: {a}\n\nAdd it to the knowledge base? Nothing is sent to customers.",
         "gap_ai_expired": "This suggestion has expired. Try again when the question comes back.",
@@ -201,6 +204,9 @@ class EngagementFeatures:
                 and (owner.answered or owner.unanswered_days)):
             owner.digest_week = week
             outs.append(Out(owner.telegram_id, self.digest_text(owner, lang, now)))
+        while owner.milestones_due:
+            count = owner.milestones_due.pop(0)
+            outs.append(Out(owner.telegram_id, s["milestone"].format(n=count, hours=round(count * MINUTES_PER_ANSWER / 60, 1))))
         if now.hour >= DIGEST_HOUR:
             for question, count in list(owner.gap_counts.items()):
                 if count >= GAP_THRESHOLD and owner.gap_alerted.get(question) != week:
