@@ -8,7 +8,7 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - **Javob kutayotgan savollar:** bot bilmagan savollar ro'yxatda turadi. 📝 Javob yozish tugmasi bilan javobni botdan turib mijozga yuborasiz, 🗑 bilan o'chirasiz.
 - **Holat ekrani:** ⚙️ Javob rejimi va ⏸ 1 soat pauza tugmalari, jim chatlar ro'yxati.
 - **Shaxsiy chat:** egasi o'zi yozsa, shu chatda 10 daqiqa bot jim turadi.
-- **Premium:** `/name`, `/bio`, `/photo`, `/biotime`, `/hours`, `/quick`, `/style`, `/report`, `/faq`. Profil uchun botga Telegram'da profilni tahrirlash ruxsati kerak. Ish vaqti `USAGE_UTC_OFFSET_HOURS` bo'yicha.
+- **Premium:** hammasi tugmalar orqali (`/menu` → Ma'lumotlar, Holat, Qulayliklar). Matn buyruqlari (`/name`, `/bio`, `/hours`, `/quick`, `/style`, `/report`, `/faq`) qisqa yo'l sifatida ishlayveradi. Profil uchun botga Telegram'da profilni tahrirlash ruxsati kerak. Ish vaqti `USAGE_UTC_OFFSET_HOURS` bo'yicha.
 - **Tariflar:** Start (75 ⭐), Pro (`PREMIUM_STARS`, standart 150 ⭐), Business (400 ⭐). Narxlarni admin paneldan o'zgartirish mumkin.
 - **Guruhlar (Premium):** botni guruhga qo'shing. "Har bir xabar" rejimi uchun uni admin qiling. Moderatsiya: so'kinish, havola, flood, kirish-chiqish xabarlarini tozalash, tungi rejim, kunlik post.
 - **Bepul:** `/chat` (AI suhbat, kuniga 5 ta), `/quiz` (kunlik savol, ball), `/score`, `/kurs` (Markaziy bank kursi).
