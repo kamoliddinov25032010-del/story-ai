@@ -235,6 +235,7 @@
     if (!total) return empty("Kutayotgan xabar yo'q", "Bot javob bera olmagan yoki tasdiq so'ragan xabarlar shu yerga tushadi.");
     return `
       ${total > 3 ? searchBox("Ism yoki matn bo'yicha qidirish") : ""}
+      ${data.drafts.length > 1 ? `<button class="btn primary wide bulk" type="button" data-act="send-all" data-ids="${esc(data.drafts.map((d) => d.id).join(","))}">Hammasini yuborish (${data.drafts.length})</button>` : ""}
       ${data.drafts.length ? `<h2 class="section-title">Tasdiqlash uchun</h2>${data.drafts.map(draftCard).join("")}` : ""}
       ${data.questions.length ? `<h2 class="section-title">Sizdan javob kutyapti</h2>${data.questions.map((q) => questionCard(q, data.quick)).join("")}` : ""}`;
   }
@@ -370,7 +371,7 @@
 
   // ------------------------------------------------------------ "more" and its screens
   const MORE = [
-    ["stats", "Statistika", "Javoblar, javobsiz savollar va haftalik xulosa", ICONS.stats],
+    ["stats", "Statistika", "Javoblar va haftalik xulosa", ICONS.stats],
     ["schedule", "Ish vaqti", "Bot qachon javob berishini belgilang", ICONS.clock],
     ["groups", "Guruhlar", "Moderatsiya, AI javobi va tungi rejim", ICONS.groups],
     ["post", "Kunlik post", "Guruhga har kuni avtomatik xabar", ICONS.post],
@@ -581,7 +582,8 @@
     }
   }
 
-  const DESTRUCTIVE = ["discard", "dismiss", "clear-schedule", "clear-post", "del-quick"];
+  // send-all sends to customers: it needs the same second tap as a deletion
+  const DESTRUCTIVE = ["discard", "dismiss", "clear-schedule", "clear-post", "del-quick", "send-all"];
 
   const LOCAL = {
     retry: () => show(current),
@@ -613,6 +615,21 @@
   };
 
   const REMOTE = {
+    // Tasdiqlangan javoblarni ketma-ket yuboradi: har biri alohida xabar, biri xato bersa qolganlari davom etadi
+    "send-all": async (el) => {
+      const ids = (el.dataset.ids || "").split(",").filter(Boolean);
+      let sent = 0;
+      for (const id of ids) {
+        try {
+          await api("POST", `/drafts/${id}/send`, {});
+          sent += 1;
+        } catch (_) { /* bu javob yuborilmadi, qolganlari davom etadi */ }
+        forget(`draft:${id}:`);
+      }
+      const all = sent === ids.length;
+      haptic(all ? "success" : "warning");
+      toast(all ? `${sent} ta javob yuborildi` : `${sent} ta yuborildi, ${ids.length - sent} tasi yuborilmadi`, all);
+    },
     async send(el) {
       const text = el.closest("form").querySelector('[name="text"]').value.trim();
       if (!text) throw new Error("Javob matni bo'sh");
