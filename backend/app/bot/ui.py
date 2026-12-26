@@ -192,6 +192,10 @@ class ButtonUI:
             return self.gap_ai_reject(tg, lang, value)
         if prefix == "tpl":  # ready-made knowledge template, available to every owner
             return self.template_callback(tg, lang, value)
+        if prefix == "sp":  # business profile chosen from the profile panel
+            return self.profile_pick(tg, lang, value)
+        if prefix == "gt":  # greeting for new customers switched on or off
+            return self.greet_toggle(tg, lang)
         if prefix not in ("p", "bt", "hours", "qa", "qd", "g", "pf"):
             return None
         need = {"g": "groups", "bt": "biotime", "pf": "profile"}.get(prefix, value if prefix == "p" else prefix)

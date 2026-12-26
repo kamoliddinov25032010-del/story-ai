@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from app.bot import profiles
 from app.bot.engagement import TEMPLATES, digest_numbers, gap_key, repeated_questions
 from app.bot.premium import ANSWER_MAX, KEY_MAX, MILESTONES, QUICK_MAX
 from app.bot.store import AssistantStore, answers_by_day, total_answers
@@ -109,6 +110,10 @@ class MiniApi:
             ("POST", r"^/api/schedule$", self._schedule_set),
             ("GET", r"^/api/groups$", self._groups),
             ("POST", r"^/api/groups/(-?\d+)/settings$", self._group_settings),
+            ("POST", r"^/api/groups/(-?\d+)/profile$", self._group_profile),
+            ("GET", r"^/api/profile$", self._profile),
+            ("POST", r"^/api/profile$", self._profile_set),
+            ("POST", r"^/api/greeting$", self._greeting_set),
             ("POST", r"^/api/groups/(-?\d+)/night$", self._group_night),
             ("POST", r"^/api/groups/(-?\d+)/post$", self._group_post),
             ("GET", r"^/api/tariffs$", self._tariffs),
@@ -352,8 +357,38 @@ class MiniApi:
                          "swear": group.swear, "links": group.links, "flood": group.flood, "clean": group.clean,
                          "night_start": _clock(group.night_start), "night_end": _clock(group.night_end),
                          "daily_time": _clock(group.daily_time), "daily_text": group.daily_text,
-                         "deleted": group.deleted, "muted": group.muted})
-        return {"groups": rows}
+                         "deleted": group.deleted, "muted": group.muted, "profile": group.profile})
+        return {"groups": rows, "profiles": self._profile_choices()}
+
+    @staticmethod
+    def _profile_choices() -> list[dict]:
+        # the Mini App is in Uzbek: its labels are the Uzbek titles
+        return [{"key": key, "title": profiles.PROFILES[key]["title"][0]} for key in profiles.KEYS]
+
+    def _profile(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        return {"profile": owner.profile, "greet": owner.greet_new, "profiles": self._profile_choices()}
+
+    def _profile_set(self, uid: int, body: dict) -> dict:
+        key = body.get("key")
+        if not isinstance(key, str) or not profiles.apply(self.store.owner(uid), key):
+            raise ApiError(400, "Bunday soha yo'q")
+        return self._saved(self._profile(uid, body))
+
+    def _greeting_set(self, uid: int, body: dict) -> dict:
+        if not isinstance(body.get("on"), bool):
+            raise ApiError(400, "on rost yoki yolg'on bo'lishi kerak")
+        owner = self.store.owner(uid)
+        owner.greet_new = body["on"]
+        return self._saved(self._profile(uid, body))
+
+    def _group_profile(self, uid: int, body: dict, chat: str) -> dict:
+        group = self._own_group(uid, chat)
+        key = body.get("key", "")
+        if key != "" and key not in profiles.PROFILES:  # "" = use the owner's profile
+            raise ApiError(400, "Bunday soha yo'q")
+        group.profile = key
+        return self._saved({"ok": True, "profile": group.profile})
 
     def _group_settings(self, uid: int, body: dict, chat: str) -> dict:
         group = self._own_group(uid, chat)

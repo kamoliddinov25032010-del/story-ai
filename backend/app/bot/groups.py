@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 
+from app.bot import profiles
 from app.bot.plans import NEEDS
 from app.bot.premium import in_work_hours, quick_answer
 from app.bot.store import Group
@@ -78,7 +79,8 @@ class GroupFeatures:
             except QuotaExceeded:
                 return self._notify_once(owner.telegram_id, lang, "quota")
             try:
-                result = (await self.services.ai.generate_reply(owner.info, [], text, owner.tone)).data
+                result = (await self.services.ai.generate_reply(
+                    owner.info, [], text, owner.tone, kind=profiles.kind_of(owner, self.store.groups.get(chat_id)))).data
             except Exception:
                 await self.services.usage.refund(user.id, "reply")
                 log.exception("group reply failed owner=%s", owner.telegram_id)

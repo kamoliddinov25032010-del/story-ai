@@ -327,8 +327,22 @@
   }
 
   async function renderKb() {
-    const [data, gaps, quick] = await Promise.all([api("GET", "/kb"), api("GET", "/gaps"), api("GET", "/quick")]);
+    const [data, gaps, quick, profile] = await Promise.all([api("GET", "/kb"), api("GET", "/gaps"), api("GET", "/quick"), api("GET", "/profile")]);
+    const profileLabels = Object.fromEntries(profile.profiles.map((p) => [p.key, p.title]));
     return `
+      <section class="card">
+        <h2>Biznes sohasi</h2>
+        <p class="hint">Bot shu soha so'zlari bilan javob beradi. Bo'sh bilim bazasiga shu soha shabloni qo'yiladi.</p>
+        <form data-form="profile">
+          <label>Soha<select name="key">${options(profileLabels, profile.profile)}</select></label>
+          <div class="row end"><button class="btn primary" type="submit">Saqlash</button></div>
+        </form>
+        <form data-form="greet">
+          <label>Yangi mijozga salom<select name="on">${options({ "1": "Yoqilgan", "0": "O'chirilgan" }, profile.greet ? "1" : "0")}</select></label>
+          <p class="hint">Yoqilsa, mijoz birinchi marta yozganda qisqa salom yuboriladi. Bu javob hisoblanmaydi.</p>
+          <div class="row end"><button class="btn" type="submit">Saqlash</button></div>
+        </form>
+      </section>
       ${gaps.items.length ? `
       <section class="card">
         <h2>Ko'p so'ralgan, javobi yo'q</h2>
@@ -433,12 +447,14 @@
   const noGroups = () => empty("Guruh yo'q", "Botni guruhingizga admin qilib qo'shing. Guruhlar Business tarifida ishlaydi.");
 
   async function renderGroups() {
-    const { groups } = await api("GET", "/groups");
+    const { groups, profiles } = await api("GET", "/groups");
     if (!groups.length) return noGroups();
+    const profileLabels = { "": "Egasining sohasi", ...Object.fromEntries(profiles.map((p) => [p.key, p.title])) };
     return groups.map((g) => `
       <article class="card">
         <div class="row" style="margin-top:0"><h2>${esc(g.title)}</h2><span class="chip">${esc(g.deleted)} ta o'chirildi</span></div>
         <form data-form="settings" data-id="${esc(g.chat_id)}">
+          <label>Soha<select name="profile">${options(profileLabels, g.profile || "")}</select></label>
           ${toggle("swear", "So'kinishni o'chirish", g.swear)}
           ${toggle("links", "Havolalarni o'chirish", g.links)}
           ${toggle("flood", "Floodni to'xtatish", g.flood)}
@@ -735,7 +751,10 @@
       await api("POST", `/groups/${form.dataset.id}/settings`, {
         swear: fd.has("swear"), links: fd.has("links"), flood: fd.has("flood"), clean: fd.has("clean"), mode: fd.get("mode"),
       });
+      await api("POST", `/groups/${form.dataset.id}/profile`, { key: fd.get("profile") || "" });
     },
+    async profile(form, fd) { await api("POST", "/profile", { key: fd.get("key") }); },
+    async greet(form, fd) { await api("POST", "/greeting", { on: fd.get("on") === "1" }); },
     async night(form, fd) { await api("POST", `/groups/${form.dataset.id}/night`, { start: fd.get("start"), end: fd.get("end") }); },
     async post(form, fd) { await api("POST", `/groups/${form.dataset.id}/post`, { time: fd.get("time"), text: fd.get("text") }); },
   };

@@ -383,6 +383,8 @@ _NEEDS = [
     (("Bot ishlayotganini va bugungi natijani ko'rish", "Проверить работу бота и итоги за день",
       "See whether the bot runs and today's results"), "status"),
     (("Mini App ni ochish", "Открыть Mini App", "Open the Mini App"), "miniapp"),
+    (("Biznes sohasini tanlash", "Выбрать сферу бизнеса", "Choose the business type"), "biztype"),
+    (("Yangi mijozga salom yuborish", "Приветствие новых клиентов", "Greet new customers"), "greet"),
     (("Premium sotib olish", "Купить Премиум", "Buy Premium"), "premium"),
     (("To'lov bilan muammo", "Проблема с оплатой", "A payment problem"), "paysupport"),
 ]

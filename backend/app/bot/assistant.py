@@ -19,6 +19,7 @@ from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_M
 from app.bot.groups import GroupFeatures
 from app.bot.moderation import ModerationFeatures
 from app.bot.more import MoreFeatures
+from app.bot import profiles
 from app.bot.plans import RANK, SOLD, PlanFeatures
 from app.bot.profile import ProfileFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
@@ -264,6 +265,10 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return [Out(tg, t(lang, "tools"), menu=lang)]
         if action == "questions":  # one tap from the main keyboard: the customers waiting for the owner
             return self.questions_panel(tg, lang, owner)
+        if action == "biztype":  # business profile (soha); "profile" is the Pro name and bio panel
+            return self.profile_panel(tg, lang, owner)
+        if action == "greet":
+            return self.greet_panel(tg, lang, owner)
         if action == "miniapp":  # normally a web-app button opens the app itself; a typed label gets a link instead
             url = miniapp_url()
             if not url:
@@ -405,6 +410,19 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
     async def on_customer_message(self, connection_id: str, chat_id: int, sender_id: int, sender_name: str,
                                   text: str, by_bot: bool = False, delay: float = 0.0,
                                   kind: str = "text") -> list[Out]:
+        """The owner's greeting for a new customer goes first, when the owner switched it on."""
+        owner = self.store.by_connection(connection_id)
+        first = (owner is not None and not by_bot and sender_id != owner.telegram_id
+                 and str(chat_id) not in owner.contacts)
+        outs = await self._customer_message(connection_id, chat_id, sender_id, sender_name, text, by_bot, delay, kind)
+        if first and owner.greet_new and owner.mode != "off" and owner.can_reply \
+                and str(chat_id) not in owner.muted_chats and profiles.greeting(owner):
+            outs = [Out(chat_id, profiles.greeting(owner), connection_id=connection_id)] + outs
+        return outs
+
+    async def _customer_message(self, connection_id: str, chat_id: int, sender_id: int, sender_name: str,
+                                text: str, by_bot: bool = False, delay: float = 0.0,
+                                kind: str = "text") -> list[Out]:
         """Every customer message is read and kept in the chat history, even when no reply goes out.
 
         A message the bot does not answer goes to the owner's question list and the owner is told,
@@ -474,7 +492,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 self._notify_once(owner.telegram_id, lang, "quota")
         try:
             result = (await self.services.ai.generate_reply(
-                owner.info, history, text, owner.tone if premium else "normal")).data
+                owner.info, history, text, owner.tone if premium else "normal", kind=profiles.kind_of(owner))).data
         except Exception:
             await self.services.usage.refund(user.id, "reply")
             log.exception("reply failed owner=%s", owner.telegram_id)
@@ -491,6 +509,28 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if not result.can_answer or not result.reply:
             return self._needs_owner(owner, lang, connection_id, chat_id, who, text)
         return self._answer(owner, lang, connection_id, chat_id, who, text, result.reply)
+
+    def profile_panel(self, tg: int, lang: str, owner: Owner) -> list[Out]:
+        current = profiles.title(owner.profile, lang) if owner.profile in profiles.PROFILES else t(lang, "profile_none")
+        rows = [[(profiles.title(key, lang), f"sp:{key}")] for key in profiles.KEYS]
+        return [Out(tg, t(lang, "profile_panel", current=current), buttons=rows)]
+
+    def profile_pick(self, tg: int, lang: str, key: str) -> list[Out]:
+        owner = self.store.owner(tg)
+        if not profiles.apply(owner, key):
+            return [Out(tg, t(lang, "profile_unknown"), menu=lang)]
+        return [Out(tg, t(lang, "profile_set", title=profiles.title(key, lang)), menu=lang)]
+
+    def greet_panel(self, tg: int, lang: str, owner: Owner) -> list[Out]:
+        state = t(lang, "on" if owner.greet_new else "off")
+        button = t(lang, "greet_off" if owner.greet_new else "greet_on")
+        return [Out(tg, t(lang, "greet_state", state=state), buttons=[[(button, "gt:1")]])]
+
+    def greet_toggle(self, tg: int, lang: str) -> list[Out]:
+        owner = self.store.owner(tg)
+        owner.greet_new = not owner.greet_new
+        owner.greet_lang = lang if lang in ("uz", "ru", "en") else "uz"
+        return [Out(tg, t(lang, "greet_on_ok" if owner.greet_new else "greet_off_ok"), menu=lang)]
 
     def _needs_owner(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str,
                      text: str) -> list[Out]:

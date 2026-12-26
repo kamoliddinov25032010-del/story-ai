@@ -295,7 +295,9 @@ class EngagementFeatures:
         if not owner.info.strip():
             return [Out(tg, s["gap_ai_none"])]
         try:
-            result = (await self.services.ai.generate_reply(owner.info, [], question, "normal")).data
+            from app.bot import profiles
+            result = (await self.services.ai.generate_reply(owner.info, [], question, "normal",
+                                                            kind=profiles.kind_of(owner))).data
         except Exception:
             return [Out(tg, s["gap_ai_none"])]
         if not result.can_answer or not result.reply.strip():

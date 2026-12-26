@@ -42,6 +42,7 @@ class Group:
     daily_sent: str = ""
     last_post: int = 0
     deleted: int = 0
+    profile: str = ""  # business profile of this chat; "" = the owner's profile (see bot/profiles.py)
     muted: int = 0
 
 
@@ -82,6 +83,9 @@ class Owner:
     photo_work: str = ""  # Telegram file ids
     photo_off: str = ""
     photo_applied: str = ""
+    profile: str = ""  # business profile: education | shop | clinic | salon | other; "" = not chosen yet
+    greet_new: bool = False  # send a short greeting to a customer who writes for the first time
+    greet_lang: str = "uz"  # language of that greeting, the one the owner used when switching it on
     setup_step: int = -1  # -1 = not in the setup wizard; otherwise the question index
     setup_answers: list[str] = field(default_factory=list)
     quiz_score: int = 0  # daily quiz points

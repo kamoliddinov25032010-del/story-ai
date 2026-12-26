@@ -3,7 +3,7 @@ from __future__ import annotations
 
 # The keyboard has two layers: categories first, then the buttons of the chosen one.
 SECTIONS: dict[str, tuple[str, ...]] = {
-    "c_data": ("setup", "info", "test", "faq", "quick", "templates"),
+    "c_data": ("setup", "info", "test", "faq", "quick", "templates", "biztype", "greet"),
     "c_reply": ("mode", "pause", "style", "hours"),
     "c_premium": ("premium", "profile", "groups"),
     "c_stats": ("status", "report", "week", "digest"),
@@ -35,6 +35,8 @@ MENU_LABELS = {
     "faq": ('❔ Tayyor javoblar', '❔ Готовые ответы', '❔ Ready answers'),
     "questions": ('📥 Savollar', '📥 Вопросы', '📥 Questions'),
     "miniapp": ('📱 Mini App', '📱 Mini App', '📱 Mini App'),
+    "biztype": ('🏷 Soha', '🏷 Сфера', '🏷 Business type'),
+    "greet": ('👋 Yangi mijozga salom', '👋 Приветствие новых клиентов', '👋 Greet new customers'),
     "quick": ("⚡ So'zga javob", '⚡ Ответ на слово', '⚡ Keyword replies'),
     "hours": ('⏰ Ish vaqtini belgilash', '⏰ Задать часы работы', '⏰ Set work hours'),
     "style": ('🎨 Gapirish uslubi', '🎨 Стиль общения', '🎨 Tone of voice'),
@@ -60,6 +62,17 @@ ADMIN_LABEL = {"uz": "🛠 Admin panel", "ru": "🛠 Админ-панель", "
 
 # key -> (uz, ru, en)
 ROWS = {
+    'profile_panel': ("🏷 Biznes sohasi: {current}\n\nSohani tanlang: bot shu soha so'zlari bilan javob beradi va bo'sh bilim bazasiga shu soha shablonini qo'yadi.", "🏷 Сфера: {current}\n\nВыберите сферу: бот будет отвечать словами этой сферы.", "🏷 Business type: {current}\n\nChoose a type: the bot answers in its words; an empty knowledge base gets its template."),
+    'profile_none': ("tanlanmagan", "не выбрано", "not chosen"),
+    'profile_set': ("✅ Soha: {title}. Bot endi shu soha bo'yicha javob beradi.", "✅ Сфера: {title}. Бот теперь отвечает в этой сфере.", "✅ Type: {title}. The bot now answers for this type of business."),
+    'profile_unknown': ("Bunday soha yo'q.", "Такой сферы нет.", "There is no such type."),
+    'greet_state': ("👋 Yangi mijozga salom: {state}\n\nYoqilsa, mijoz birinchi marta yozganda sohaga mos qisqa salom yuboriladi. Bu javob hisoblanmaydi va limitdan sarflanmaydi.", "👋 Приветствие новых клиентов: {state}\n\nЕсли включено, новый клиент получит короткое приветствие при первом сообщении.", "👋 Greet new customers: {state}\n\nWhen on, a new customer gets a short greeting on the first message. It is not counted as an answer."),
+    'on': ("yoqilgan", "включено", "on"),
+    'off': ("o'chirilgan", "выключено", "off"),
+    'greet_on': ("Yoqish", "Включить", "Turn on"),
+    'greet_off': ("O'chirish", "Выключить", "Turn off"),
+    'greet_on_ok': ("✅ Yangi mijozga salom yoqildi.", "✅ Приветствие новых клиентов включено.", "✅ Greeting for new customers is on."),
+    'greet_off_ok': ("Yangi mijozga salom o'chirildi.", "Приветствие новых клиентов выключено.", "Greeting for new customers is off."),
     'miniapp_open': ("📱 Mini App ni ochish uchun quyidagi tugmani bosing.", "Нажмите кнопку ниже, чтобы открыть Mini App.", "Press the button below to open the Mini App."),
     'intro_caption': ("🎬 Qisqa qo'llanma, 1 daqiqa. Keyin asosiy tugmalar chiqadi.", "🎬 Короткая инструкция, 1 минута. Затем появятся основные кнопки.", "🎬 A one-minute guide. Then the main buttons appear."),
     'ask_test': ("Mijoz kabi savol yozing. Javobni faqat siz ko'rasiz (1 ta limit sarflanadi).", 'Напишите вопрос как клиент. Ответ увидите только вы (расходует 1 из лимита).', 'Ask as a customer would. Only you see the answer (uses 1 of your limit).'),
