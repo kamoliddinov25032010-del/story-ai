@@ -3,7 +3,7 @@ import asyncio
 
 from app.bot import profiles
 from app.bot.store import AssistantStore, Group
-from app.bot.texts import MENU
+from app.bot.texts import MENU, t
 from app.miniapp.api import MiniApi
 from tests.test_assistant import CUSTOMER, OWNER, YES, ask, setup, used
 
@@ -124,3 +124,52 @@ def test_greeting_api_needs_a_real_boolean():
     api, store = make_api()
     assert api.handle("POST", "/api/greeting", {"on": True}, 1)[0] == 200 and store.owner(1).greet_new is True
     assert api.handle("POST", "/api/greeting", {"on": "yes"}, 1)[0] == 400
+
+
+def test_group_profile_is_chosen_from_the_group_menu(tmp_path):
+    async def go():
+        bot, _ = await setup(tmp_path, [])
+        bot.store.groups[-100] = Group(chat_id=-100, owner_id=OWNER, title="G")
+        group = bot.store.groups[-100]
+        [menu] = bot.group_action(OWNER, "uz", "-100:profile")  # the groups plan is checked by the button layer
+        assert {b[1] for row in menu.buttons for b in row} >= (
+            {f"g:-100:profile:{k}" for k in profiles.KEYS} | {"g:-100:profile:-"})
+        [back] = bot.group_action(OWNER, "uz", "-100:profile:shop")
+        assert group.profile == "shop" and back.chat_id == OWNER
+        assert profiles.kind_of(bot.store.owner(OWNER), group) == profiles.PROFILES["shop"]["kind"]
+        bot.group_action(OWNER, "uz", "-100:profile:-")
+        assert group.profile == ""  # back to the owner's own business type
+        [refused] = bot.group_action(OWNER, "uz", "-100:profile:nope")
+        assert refused.text == t("uz", "profile_unknown") and group.profile == ""
+    asyncio.run(go())
+
+
+def test_featured_buttons_only_name_real_menu_actions():
+    from app.bot.ui_texts import SECTIONS, TOP_ACTIONS
+    known = set(TOP_ACTIONS) | {a for actions in SECTIONS.values() for a in actions}
+    for key, actions in profiles.FEATURED.items():
+        assert key in profiles.PROFILES
+        assert set(actions) <= known, key
+    assert profiles.featured("unknown") == () and profiles.featured("") == ()
+
+
+def test_the_main_keyboard_puts_the_profile_buttons_first_and_drops_none(tmp_path):
+    import pytest
+
+    pytest.importorskip("aiogram")
+    from app.bot.handlers import _featured, _markup
+    from app.bot.assistant import Out
+    from app.bot.texts import MENU
+
+    async def go():
+        bot, user = await setup(tmp_path, [])
+        bot.store.owner(OWNER).profile = "clinic"
+        base = [b.text for row in _markup(Out(OWNER, "x", menu="uz")).keyboard for b in row]
+        featured = _featured(Out(OWNER, "x", menu="uz"), bot)
+        assert featured == profiles.featured("clinic")
+        top = [b.text for row in _markup(Out(OWNER, "x", menu="uz"), featured).keyboard for b in row]
+        assert sorted(top) == sorted(base)  # same buttons, only the order changes
+        assert top[0] == MENU["uz"]["questions"] and top[1] == MENU["uz"]["faq"]  # clinic: questions, then faq
+        customer = Out(CUSTOMER, "x", menu="uz", connection_id="c1")
+        assert _featured(customer, bot) == ()  # customers keep the plain layout
+    asyncio.run(go())

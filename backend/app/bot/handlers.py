@@ -14,6 +14,7 @@ from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery,
 
 from app.bot.store import answers_by_day, total_answers
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
+from app.bot import profiles
 from app.bot.plans import NAMES, SOLD
 from app.bot.texts import ADMIN_LABEL, MENU, t
 from app.bot.ui_texts import SECTIONS, TOP_ACTIONS
@@ -37,7 +38,7 @@ def _tg_user(tg) -> TelegramUser:
                         language_code=tg.language_code)
 
 
-def _markup(out: Out):
+def _markup(out: Out, featured: tuple = ()):
     if out.buttons:
         return InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text=label, url=data) if data.startswith("https://")
@@ -45,7 +46,9 @@ def _markup(out: Out):
     if out.menu:
         names = MENU[out.menu]
         # top layer: the Mini App and the most needed buttons first, then the categories
-        layer = SECTIONS[out.section] if out.section else (*TOP_ACTIONS, *SECTIONS)
+        # the business profile's own buttons come right after the Mini App; nothing is dropped
+        layer = SECTIONS[out.section] if out.section else tuple(dict.fromkeys(
+            ("miniapp", *featured, *TOP_ACTIONS, *SECTIONS)))
         url = miniapp_url()
         buttons = [KeyboardButton(text=names[action], web_app=WebAppInfo(url=url)) if action == "miniapp"
                    else KeyboardButton(text=names[action])
@@ -157,6 +160,14 @@ async def _refund(bot: Bot, out: Out, assistant: Assistant | None) -> None:
     assistant.flush()
 
 
+def _featured(out: Out, assistant: Assistant | None) -> tuple:
+    """Main-keyboard emphasis for the owner's business profile; customer messages keep the plain layout."""
+    if assistant is None or out.connection_id or not out.menu:
+        return ()
+    owner = assistant.store.owners.get(out.chat_id)
+    return profiles.featured(owner.profile) if owner else ()
+
+
 async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) -> None:
     for out in outs:
         if out.mod and out.mod[0] == "refund":
@@ -184,7 +195,7 @@ async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) ->
             await bot.send_document(out.chat_id, BufferedInputFile(content, filename=name), caption=out.text)
             continue
         # plain text on purpose: customer and AI content is never interpreted as markup
-        await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out),
+        await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out, _featured(out, assistant)),
                                business_connection_id=out.connection_id or None,
                                reply_parameters=ReplyParameters(message_id=out.reply_to, allow_sending_without_reply=True)
                                if out.reply_to else None)

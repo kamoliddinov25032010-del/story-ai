@@ -273,3 +273,9 @@ ROWS.update({
     "warn_muted": ("🔇 {who} {minutes} daqiqaga yozishdan cheklandi.", "🔇 {who} не может писать {minutes} мин.", "🔇 {who} is muted for {minutes} minutes."),
     "warn_flood": ("🔇 {who}, ketma-ket ko'p xabar. {minutes} daqiqa tanaffus.", "🔇 {who}, слишком много сообщений. Пауза {minutes} мин.", "🔇 {who}, too many messages. {minutes} minute break."),
 })
+
+ROWS.update({
+    "b_group_profile": ("🏷 Guruh sohasi", "🏷 Сфера группы", "🏷 Group business type"),
+    "b_profile_inherit": ("↩️ Egasining sohasi", "↩️ Сфера владельца", "↩️ Owner's business type"),
+    "group_profile_ask": ("🏷 Bu guruh qaysi soha? Bot shu soha so'zlari bilan javob beradi.", "🏷 Какая это сфера? Бот будет отвечать словами этой сферы.", "🏷 What business is this group? The bot answers in its words."),
+})

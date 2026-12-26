@@ -83,3 +83,17 @@ def greeting(owner) -> str:
     if not profile:
         return ""
     return profile["greeting"][_INDEX.get(owner.greet_lang, 0)]
+
+
+# Buttons that come first on the main keyboard for each profile (the rest keep their usual order).
+FEATURED = {
+    "education": ("questions", "faq", "info"),  # questions from students, ready answers, courses info
+    "shop": ("questions", "quick", "faq"),      # quick replies for price and delivery questions
+    "clinic": ("questions", "faq", "hours"),    # visits, hours, doctors' answers
+    "salon": ("questions", "quick", "greet"),   # bookings and a welcome for new clients
+    "other": (),
+}
+
+
+def featured(key: str) -> tuple:
+    return FEATURED.get(key, ())

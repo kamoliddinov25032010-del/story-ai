@@ -125,6 +125,7 @@ class ModerationFeatures:
             [mark("flood", group.flood), mark("clean", group.clean)],
             [b("b_words", "words"), b("b_night", "night")],
             [b("b_welcome", "welcome"), b("b_daily", "daily")],
+            [b("b_group_profile", "profile")],
             [b("b_post", "post"), b("b_edit_post", "edit")],
             [b("b_pin", "pin"), b("b_del_post", "delpost")],
             [b("b_forgive", "forgive"), b("b_leave", "off")],
@@ -146,6 +147,20 @@ class ModerationFeatures:
                 return [Out(tg, t(lang, "expired"))]
             return [Out(group.chat_id, self.group_faq_text(owner, lang)),
                     Out(tg, _s(lang)["faq_posted"], buttons=back)]
+        if action == "profile":  # this group's business type; "-" means the owner's type is used
+            from app.bot import profiles
+
+            if arg == "":
+                rows = [[(profiles.title(key, lang), f"g:{group.chat_id}:profile:{key}")] for key in profiles.KEYS]
+                rows.append([(t(lang, "b_profile_inherit"), f"g:{group.chat_id}:profile:-")])
+                return [Out(tg, t(lang, "group_profile_ask"), buttons=rows + back)]
+            if arg == "-":
+                group.profile = ""
+            elif arg in profiles.PROFILES:
+                group.profile = arg
+            else:
+                return [Out(tg, t(lang, "profile_unknown"), buttons=back)]
+            return self.group_menu(group, lang)
         if action == "mode":
             modes = ("mention", "all", "off")
             group.mode = modes[(modes.index(group.mode) + 1) % len(modes)]
