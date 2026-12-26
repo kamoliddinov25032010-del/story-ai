@@ -7,10 +7,12 @@ import re
 import time
 import uuid
 from collections import defaultdict, deque
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from app.ai.grounding import reply_problem
 from app.bot.engagement import EngagementFeatures
 from app.bot.fun import FunFeatures
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
@@ -25,7 +27,7 @@ from app.bot.store import AssistantStore, Draft, Owner
 from app.bot.ui import INFO_LIMITS, PREMIUM_PANELS, ButtonUI
 from app.bot.ui_texts import SECTION_OF, SECTIONS
 from app.bot.texts import LANGUAGE_NAMES, MENU, PLAN_NAMES, menu_action, t
-from app.config import Settings
+from app.config import Settings, miniapp_url
 from app.container import Services
 from app.errors import QuotaExceeded
 from app.repositories import UserRecord
@@ -43,9 +45,8 @@ QUESTIONS_MAX = 20
 CUSTOMER_HOURLY_LIMIT = 10  # AI replies per customer chat per hour: stops one spammer draining the owner's quota
 CUSTOMER_WINDOW_SECONDS = 3600
 REPLY_MAX_CHARS = 1000
+INTRO_VIDEO = Path(__file__).resolve().parent / "media" / "intro.mp4"  # made by backend/tools/make_intro_video.py
 IDLE_PRUNE_SECONDS = 24 * 3600
-LINK = re.compile(r"(https?://|www\.|t\.me/|@\w{5,})", re.IGNORECASE)
-NUMBER = re.compile(r"\d+(?:[ .,']\d{3})*")  # "400 000", "29,900", "2026"; hours like 9:00 are split
 
 
 @dataclass
@@ -66,6 +67,7 @@ class Out:
     document: tuple = ()  # (file name, bytes), sent with `text` as the caption
     mod: tuple = ()  # group action: ("delete", id) | ("mute", user, minutes) | ("pin", id) | ("edit", id) | ("post",)
     actor: int = 0  # the group owner the action is done for
+    video: str = ""  # path of a video file sent before `text` (the intro on /start)
 
 
 class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures,
@@ -260,6 +262,13 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return await self.premium_command(user, action, arg)
         if action == "tools":
             return [Out(tg, t(lang, "tools"), menu=lang)]
+        if action == "questions":  # one tap from the main keyboard: the customers waiting for the owner
+            return self.questions_panel(tg, lang, owner)
+        if action == "miniapp":  # normally a web-app button opens the app itself; a typed label gets a link instead
+            url = miniapp_url()
+            if not url:
+                return [Out(tg, t(lang, "help"), menu=lang)]
+            return [Out(tg, t(lang, "miniapp_open"), buttons=[[(MENU[lang]["miniapp"], url)]], menu=lang)]
         if action == "info":
             self._waiting_info.add(tg)
             current = t(lang, "info_current", info=owner.info[:3000]) if owner.info else ""
@@ -283,8 +292,9 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if action == "paysupport":
             contact = f"@{self.settings.support_username}" if self.settings.support_username else t(lang, "no_contact")
             return [Out(tg, t(lang, "paysupport", contact=contact))]
-        if action == "start":
-            return [Out(tg, t(lang, "welcome", name=user.first_name or ""), menu=lang)]
+        if action == "start":  # the intro video comes first, then the welcome text with the main keyboard
+            intro = [Out(tg, t(lang, "intro_caption"), video=str(INTRO_VIDEO))] if INTRO_VIDEO.is_file() else []
+            return intro + [Out(tg, t(lang, "welcome", name=user.first_name or ""), menu=lang)]
         return [Out(tg, t(lang, "help"), menu=lang)]
 
     def _mode_menu(self, tg: int, lang: str, owner: Owner) -> Out:
@@ -510,19 +520,13 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
 
     @staticmethod
     def _reply_is_safe(reply: str, info: str) -> bool:
-        """Cheap checks on the model's output before it reaches a customer in auto mode."""
+        """Checks on the model's output before it reaches a customer (see app/ai/grounding.py)."""
         if len(reply) > REPLY_MAX_CHARS:
             return False
-        for link in LINK.findall(reply):  # links and handles are allowed only if the owner wrote them
-            if link.lower() not in info.lower():
-                return False
-        # prices, phone numbers and hours must come from the owner's text, never from the model's imagination
-        info_digits = re.sub(r"\D", "", info)
-        for number in NUMBER.findall(reply):
-            digits = re.sub(r"\D", "", number)
-            if len(digits) >= 3 and digits not in info_digits:
-                return False
-        return True
+        problem = reply_problem(reply, info)
+        if problem:
+            log.info("reply withheld: %s", problem)
+        return problem is None
 
     def _answer(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str, text: str,
                 reply: str) -> list[Out]:

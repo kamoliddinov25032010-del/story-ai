@@ -64,16 +64,25 @@
     toast.timer = setTimeout(() => { toastEl.className = "toast"; }, ok ? 2200 : 4000);
   }
 
+  // Har so'rov 15 soniyada tugaydi: server osilib qolsa ekran cheksiz yuklanmaydi
+  const API_TIMEOUT_MS = 15000;
+
   async function api(method, path, body) {
     let res;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
     try {
       res = await fetch("/api" + path, {
         method,
         headers: { "Content-Type": "application/json", Authorization: "tma " + initData },
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
       });
-    } catch (_) {
+    } catch (err) {
+      if (err && err.name === "AbortError") throw new Error("Server javob bermadi. Birozdan keyin qayta urinib ko'ring.");
       throw new Error("Internet aloqasi yo'q. Ulanishni tekshirib, qayta urinib ko'ring.");
+    } finally {
+      clearTimeout(timer);
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Xatolik yuz berdi");

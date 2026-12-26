@@ -10,13 +10,14 @@ from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject
 from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatPermissions, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
-                           PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
+                           PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters, FSInputFile, WebAppInfo)
 
 from app.bot.store import answers_by_day, total_answers
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
 from app.bot.plans import NAMES, SOLD
 from app.bot.texts import ADMIN_LABEL, MENU, t
-from app.bot.ui_texts import SECTIONS
+from app.bot.ui_texts import SECTIONS, TOP_ACTIONS
+from app.config import miniapp_url
 from app.security.telegram_auth import TelegramUser
 
 log = logging.getLogger("storyai.bot")
@@ -43,13 +44,18 @@ def _markup(out: Out):
              else InlineKeyboardButton(text=label, callback_data=data) for label, data in row] for row in out.buttons])
     if out.menu:
         names = MENU[out.menu]
-        labels = [names[action] for action in SECTIONS.get(out.section, SECTIONS)]
+        # top layer: the Mini App and the most needed buttons first, then the categories
+        layer = SECTIONS[out.section] if out.section else (*TOP_ACTIONS, *SECTIONS)
+        url = miniapp_url()
+        buttons = [KeyboardButton(text=names[action], web_app=WebAppInfo(url=url)) if action == "miniapp"
+                   else KeyboardButton(text=names[action])
+                   for action in layer if action != "miniapp" or url]
         if out.section:
-            labels.append(names["back"])
+            buttons.append(KeyboardButton(text=names["back"]))
         elif out.admin:
-            labels.append(ADMIN_LABEL[out.menu])
+            buttons.append(KeyboardButton(text=ADMIN_LABEL[out.menu]))
         return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=[
-            [KeyboardButton(text=x) for x in labels[i:i + 2]] for i in range(0, len(labels), 2)])
+            buttons[i:i + 2] for i in range(0, len(buttons), 2)])
     return None
 
 
@@ -167,6 +173,12 @@ async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) ->
                 out.text = out.fail
             if not out.text:  # a scheduled change that worked: nothing to say
                 continue
+        if out.video:  # the intro: a failed upload must not stop the welcome message that follows
+            try:
+                await bot.send_video(out.chat_id, FSInputFile(out.video), caption=out.text[:1024] or None)
+            except Exception:
+                log.exception("the intro video could not be sent")
+            continue
         if out.document:
             name, content = out.document
             await bot.send_document(out.chat_id, BufferedInputFile(content, filename=name), caption=out.text)

@@ -33,6 +33,7 @@ Telegram ichida ochiladigan panel, yorug' va qorong'i mavzu Telegram'ga mos. Bot
 - **Mijozlar:** barcha yozganlar, qidiruv, oxirgi yozishma, shaxsiy eslatma, chatda botni 24 soatga jim qilish.
 - **Bilim:** biznes ma'lumoti, shablonlar, takrorlanuvchi savollar, tayyor javoblar (qo'shish pullik tarifda).
 - **Yana:** statistika, ish vaqti, guruhlar, kunlik post, tariflar.
+- Menyuda 📱 Mini App tugmasi: `.env` ga `MINIAPP_URL=https://<domen>/` yozing (faqat HTTPS). Bo'lmasa tugma chiqmaydi.
 - Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Server o'zi HTTPS qilmaydi: uni faqat HTTPS domen (reverse proxy yoki Railway domeni) orqali tashqariga chiqaring, portni to'g'ridan-to'g'ri ochiq qoldirmang.
 - Admin panel (tugmalar): 🟢 Faol foydalanuvchilar (so'nggi 7 kun), sahifalangan foydalanuvchilar ro'yxati (oxirgi faollik bo'yicha), har bir foydalanuvchi kartasida oxirgi faollik, statistikada faollar soni.
 - Qaytish uchun: har dushanba haftalik xulosa (javoblar, javob ulushi, tejalgan vaqt, ko'p so'ralgan savollar). Takroriy (3 marta) javobsiz savol uchun bilim bazasiga javob qo'shish taklifi. 48 soatdan beri narx so'ragan mijoz uchun follow-up matni taklifi (yuborilmaydi, egasi nusxalaydi).

@@ -33,9 +33,12 @@ class OpenAICompatTextProvider:
     """Works with any API that implements POST {base_url}/chat/completions
     (OpenAI and many compatible vendors). Not yet exercised against a live endpoint."""
 
-    def __init__(self, name: str, base_url: str, api_key: str, model: str, timeout: float = 60.0, client: Any = None):
+    def __init__(self, name: str, base_url: str, api_key: str, model: str, timeout: float = 60.0, client: Any = None,
+                 temperature: float = 0.3):
         self.name = name
         self._model = model
+        # Low on purpose: replies must repeat the owner's facts, not improvise. Free-form chat uses the same value.
+        self._temperature = temperature
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         self._timeout = timeout
@@ -56,7 +59,7 @@ class OpenAICompatTextProvider:
     async def complete(self, system: str, user: str) -> Completion:
         body = {
             "model": self._model,
-            "temperature": 0.9,
+            "temperature": self._temperature,
             "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }

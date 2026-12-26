@@ -32,6 +32,13 @@ def load_dotenv(*paths: str) -> None:
         return
 
 
+def miniapp_url() -> str:
+    """Public HTTPS address of the Mini App (MINIAPP_URL). Telegram opens Web Apps only over HTTPS.
+    Empty means the Mini App button is not shown."""
+    url = os.environ.get("MINIAPP_URL", "").strip()
+    return url if url.startswith("https://") else ""
+
+
 def _csv(value: str | None) -> list[str]:
     return [v.strip() for v in (value or "").split(",") if v.strip()]
 

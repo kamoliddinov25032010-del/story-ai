@@ -1,7 +1,9 @@
 import asyncio
 
-from app.bot.texts import MENU, t
-from app.bot.ui_texts import ADMIN_LABEL, SECTIONS
+import pytest
+
+from app.bot.texts import MENU, menu_action, t
+from app.bot.ui_texts import ADMIN_LABEL, SECTIONS, TOP_ACTIONS
 from tests.test_assistant import OWNER, YES, ask, setup, used
 from tests.test_extras import ADMIN, CUSTOMER, make, user_of
 from tests.test_premium import premium_setup
@@ -51,8 +53,8 @@ def test_admin_panel_is_hidden_and_protected(tmp_path):
         bot = make(tmp_path)
         customer, admin = await user_of(bot, CUSTOMER), await user_of(bot, ADMIN)
         bot.store.owner(CUSTOMER)
-        assert not (await bot.on_text(customer, "/start"))[0].admin
-        assert (await bot.on_text(admin, "/start"))[0].admin
+        assert not (await bot.on_text(customer, "/start"))[-1].admin  # the welcome message comes after the intro video
+        assert (await bot.on_text(admin, "/start"))[-1].admin
         for data in ("a:stats", f"a:grant:{CUSTOMER}:30", f"a:ban:{ADMIN}"):
             assert (await bot.on_button(customer, data))[0].text == t("uz", "expired")
         assert await bot.services.usage.plan_for(customer.id) == "free"
@@ -92,7 +94,21 @@ def test_keyboard_has_two_layers(tmp_path):
             [inner] = await bot.on_text(user, MENU["uz"][actions[-1]])
             assert not inner.menu or inner.section == section  # stays in the same layer
         assert (await bot.on_text(user, MENU["uz"]["back"]))[0].section == ""
-        assert set(MENU["uz"]) == set(SECTIONS) | {"back"} | {a for actions in SECTIONS.values() for a in actions}
+        assert set(MENU["uz"]) == set(SECTIONS) | {"back"} | set(TOP_ACTIONS) | {a for actions in SECTIONS.values() for a in actions}
+
+
+def test_questions_is_on_the_main_keyboard_and_old_labels_still_work(tmp_path):
+    async def go():
+        bot, user = await setup(tmp_path, [])
+        for lang in ("uz", "ru", "en"):
+            assert menu_action(MENU[lang]["questions"]) == "questions"
+        # an old label from a keyboard already on someone's phone still opens the same screen
+        assert menu_action("❔ Narx va manzil javobi") == "faq"
+        [main] = await bot.on_text(user, MENU["uz"]["back"])
+        assert main.menu and main.section == ""
+        [out] = await bot.on_text(user, MENU["uz"]["questions"])
+        assert out.text  # empty or not, the screen answers at once with the questions list
+    asyncio.run(go())
 
     asyncio.run(go())
 
@@ -134,3 +150,40 @@ def test_broadcast_needs_admin_and_one_confirmation(tmp_path):
             assert (await bot.on_button(admin, data))[0].buttons
 
     asyncio.run(go())
+
+
+def test_start_sends_the_intro_video_first_then_the_welcome(tmp_path):
+    from app.bot.assistant import INTRO_VIDEO
+    async def go():
+        bot = make(tmp_path)
+        customer = await user_of(bot, CUSTOMER)
+        outs = await bot.on_text(customer, "/start")
+        assert INTRO_VIDEO.is_file()
+        assert outs[0].video == str(INTRO_VIDEO) and outs[0].text
+        assert outs[-1].video == "" and outs[-1].menu == "uz"
+    asyncio.run(go())
+
+
+def test_miniapp_is_its_own_button_when_the_url_is_set(tmp_path, monkeypatch):
+    pytest.importorskip("aiogram")  # the keyboard is built with aiogram; skipped where the bot library is absent
+    from aiogram.types import WebAppInfo
+    from app.bot.assistant import Out
+    from app.bot.handlers import _markup
+    monkeypatch.setenv("MINIAPP_URL", "https://app.example/")
+    keyboard = _markup(Out(1, "x", menu="uz"))
+    buttons = [b for row in keyboard.keyboard for b in row]
+    miniapp = [b for b in buttons if b.text == MENU["uz"]["miniapp"]]
+    assert len(miniapp) == 1 and isinstance(miniapp[0].web_app, WebAppInfo)
+    assert miniapp[0].web_app.url == "https://app.example/"
+    # the button sits at the top, before the categories
+    assert buttons[0].text == MENU["uz"]["miniapp"]
+
+
+def test_miniapp_button_is_hidden_without_an_https_url(tmp_path, monkeypatch):
+    pytest.importorskip("aiogram")
+    from app.bot.assistant import Out
+    from app.bot.handlers import _markup
+    for value in ("", "http://insecure.example", "not a url"):
+        monkeypatch.setenv("MINIAPP_URL", value)
+        texts = [b.text for row in _markup(Out(1, "x", menu="uz")).keyboard for b in row]
+        assert MENU["uz"]["miniapp"] not in texts

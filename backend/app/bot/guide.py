@@ -1,8 +1,10 @@
 """The guide: one chapter per button screen. chapter -> language -> (button title, text).
 
 Every chapter exists in every language (tests check this). Texts describe what the code really does:
-keep them in sync when a feature, a limit or a price changes.
+keep them in sync when a feature, a limit or a price changes. The "finder" chapter reads its button
+names from ui_texts, so it stays right after a rename.
 """
+from app.bot.ui_texts import MENU_LABELS, SECTION_OF
 
 GUIDE: dict[str, dict[str, tuple[str, str]]] = {
     "start": {
@@ -118,7 +120,7 @@ Tip: write short and clear. Price, address, hours and contacts on separate lines
 
 📝 Javob yozish — shu tugma bilan javobni botdan yozing. U mijozga yuboriladi (biznes chatga yoki guruhga).
 🗑 — savolni ro'yxatdan o'chiradi.
-❓ Javob kutilayotganlar — ✅ Bot holati ekranida ro'yxat (oxirgi 20 ta).
+📥 Savollar — asosiy menyudagi tugma: javob kutayotgan savollar ro'yxati (oxirgi 20 ta).
 
 Draft (tasdiqlash rejimida) tugmalari:
 ✅ Yuborish — javobni mijozga jo'natadi.
@@ -133,7 +135,7 @@ Draft (tasdiqlash rejimida) tugmalari:
 
 📝 Ответить — кнопка, с которой вы пишете ответ из бота. Он уйдёт клиенту (в бизнес-чат или в группу).
 🗑 — удаляет вопрос из списка.
-❓ Ждут ответа — список на экране состояния (последние 20).
+📥 Вопросы — кнопка в главном меню: список вопросов, ждущих ответа (последние 20).
 
 Кнопки черновика (в режиме подтверждения):
 ✅ Отправить — ответ уходит клиенту.
@@ -148,7 +150,7 @@ Draft (tasdiqlash rejimida) tugmalari:
 
 📝 Reply — a button to write the answer from the bot. It goes to the customer (business chat or group).
 🗑 — removes the question from the list.
-❓ Waiting for an answer — a list on the Bot status screen (last 20).
+📥 Questions — a button on the main keyboard: the list of questions waiting for an answer (last 20).
 
 Draft buttons (approve-first mode):
 ✅ Send — the reply goes to the customer.
@@ -365,3 +367,46 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 🔒 Privacy: the information you enter and customer messages are sent to the AI service you use to write replies. The bot keeps data in one file. The administrator sees only IDs, plans and your feedback."""),
     },
 }
+
+
+# "What do you want to do?": a need, then the path to the button (category → button), in every language.
+_NEEDS = [
+    (("Javob berish usulini o'zgartirish", "Изменить, как отвечать", "Change how the bot replies"), "mode"),
+    (("Bot nimani bilishini o'zgartirish", "Изменить, что знает бот", "Change what the bot knows"), "info"),
+    (("Javob bera olmagan savollarga javob berish", "Ответить на вопросы, на которые бот не ответил",
+      "Answer the questions the bot could not"), "questions"),
+    (("Tez-tez so'raladigan savollarga tayyor javob", "Готовый ответ на частый вопрос",
+      "A ready answer to a common question"), "faq"),
+    (("Botni vaqtincha to'xtatish", "Остановить бота на время", "Pause the bot for a while"), "pause"),
+    (("Ish vaqtini belgilash", "Задать часы работы", "Set work hours"), "hours"),
+    (("Botni sinab ko'rish", "Проверить бота", "Test the bot"), "test"),
+    (("Bot ishlayotganini va bugungi natijani ko'rish", "Проверить работу бота и итоги за день",
+      "See whether the bot runs and today's results"), "status"),
+    (("Mini App ni ochish", "Открыть Mini App", "Open the Mini App"), "miniapp"),
+    (("Premium sotib olish", "Купить Премиум", "Buy Premium"), "premium"),
+    (("To'lov bilan muammo", "Проблема с оплатой", "A payment problem"), "paysupport"),
+]
+_LANG_INDEX = {"uz": 0, "ru": 1, "en": 2}
+_FINDER_TITLE = {"uz": "🧭 Nima qilmoqchisiz?", "ru": "🧭 Что вы хотите сделать?", "en": "🧭 What do you want to do?"}
+_FINDER_INTRO = {
+    "uz": "Kerakli ishni toping. Yo'l bo'lim, so'ng tugma bo'lib ko'rsatilgan:",
+    "ru": "Найдите нужное действие. Путь показан как раздел, затем кнопка:",
+    "en": "Find what you need. The path shows the section, then the button:",
+}
+
+
+def _finder() -> dict[str, tuple[str, str]]:
+    chapter = {}
+    for lang, index in _LANG_INDEX.items():
+        lines = []
+        for needs, action in _NEEDS:
+            button = MENU_LABELS[action][index]
+            category = SECTION_OF.get(action)
+            path = f"{MENU_LABELS[category][index]} → {button}" if category else button
+            lines.append(f"• {needs[index]}: {path}")
+        chapter[lang] = (_FINDER_TITLE[lang], _FINDER_INTRO[lang] + "\n\n" + "\n".join(lines))
+    return chapter
+
+
+GUIDE = {"start": GUIDE.pop("start"), "finder": _finder(), **GUIDE}
+
