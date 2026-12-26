@@ -26,8 +26,13 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Mijoz xabarlari tanlangan AI xizmatiga yuboriladi. Javobda egasi matnida yo'q narx, telefon yoki vaqt bo'lsa, javob yuborilmaydi va egasiga uzatiladi.
 - Ma'lumot standart holatda JSON fayllarda saqlanadi (`DATA_FILE`, `assistant.json`). SQL talab qilinmaydi. Ixtiyoriy: `DATABASE_FILE` ni yozsangiz, ma'lumot SQLite bazaga o'tadi va JSON fayllar o'zgarishsiz qoladi. Bitta replica ishlating. Bir `DATA_FILE` ni ikkinchi jarayon ishlatsa, u ishga tushmaydi (`DATA_FILE.lock` qulfi; Windows'da bu tekshiruv yo'q).
 
-## Mini App (qora-oq boshqaruv paneli)
-Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guruhlar, kunlik post, tariflar va mijozlar. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi.
+## Mini App
+Telegram ichida ochiladigan panel, yorug' va qorong'i mavzu Telegram'ga mos. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi. Beshta bo'lim:
+- **Bugun:** sizni nima kutayotgani, 7 kunlik javoblar, sozlash ro'yxati, javob rejimi, 1/3/8 soatlik pauza, tejalgan vaqt va keyingi marra.
+- **Xabarlar:** bot tayyorlagan javoblarni tasdiqlash; kutayotgan mijozga ilovadan javob yozish, tayyor javobni bir bosishda qo'yish, javobni bilim bazasiga eslab qolish.
+- **Mijozlar:** barcha yozganlar, qidiruv, oxirgi yozishma, shaxsiy eslatma, chatda botni 24 soatga jim qilish.
+- **Bilim:** biznes ma'lumoti, shablonlar, takrorlanuvchi savollar, tayyor javoblar (qo'shish pullik tarifda).
+- **Yana:** statistika, ish vaqti, guruhlar, kunlik post, tariflar.
 - Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Server o'zi HTTPS qilmaydi: uni faqat HTTPS domen (reverse proxy yoki Railway domeni) orqali tashqariga chiqaring, portni to'g'ridan-to'g'ri ochiq qoldirmang.
 - Admin panel (tugmalar): 🟢 Faol foydalanuvchilar (so'nggi 7 kun), sahifalangan foydalanuvchilar ro'yxati (oxirgi faollik bo'yicha), har bir foydalanuvchi kartasida oxirgi faollik, statistikada faollar soni.
 - Qaytish uchun: har dushanba haftalik xulosa (javoblar, javob ulushi, tejalgan vaqt, ko'p so'ralgan savollar). Takroriy (3 marta) javobsiz savol uchun bilim bazasiga javob qo'shish taklifi. 48 soatdan beri narx so'ragan mijoz uchun follow-up matni taklifi (yuborilmaydi, egasi nusxalaydi).
@@ -38,7 +43,7 @@ Telegram ichida ochiladigan panel: Inbox, bilim bazasi, statistika, jadval, guru
 - Mini App so'rovlari bot bilan bir xil ma'lumotni o'zgartiradi, shuning uchun ular bot event loop'ida bajariladi (parallel yozish yo'q).
 - @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.
 - Har bir so'rov Telegram initData imzosi bilan tekshiriladi. Boshqa eganing ma'lumotiga kirish 404 qaytaradi.
-- Mini App'da javob loyihasini saqlash, rad etish, savolni yopish, bilim bazasi, ish vaqti, rejim, guruh sozlamalari va kunlik post ishlaydi. Javob loyihasini Mini App'dan yuborish ham ishlaydi (`Yuborish` tugmasi). Tarif sotib olish botda qoladi.
+- Tarif sotib olish botda qoladi. Ilovadan yuborilgan javob Telegram'ga yetib bormasa, bot egasiga matni bilan xabar beradi.
 
 ## Testlar
 `cd backend && pip install -r requirements-dev.txt && pytest`
