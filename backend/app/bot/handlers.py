@@ -12,6 +12,7 @@ from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
                            PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters)
 
+from app.bot.store import answers_by_day, total_answers
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
 from app.bot.plans import NAMES, SOLD
 from app.bot.texts import ADMIN_LABEL, MENU, t
@@ -263,10 +264,10 @@ async def on_stats(message: Message, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
     owner = assistant.store.owner(user.telegram_id)
     title, total = STATS_TITLES.get(user.language_code, STATS_TITLES["en"])
-    days = sorted(owner.days.items())[-7:]
+    days = sorted(answers_by_day(owner).items())[-7:]
     top = max([count for _, count in days] + [1])
     rows = [f"{day[5:]}  {'▇' * round(count * 10 / top)} {count}" for day, count in days]
-    await message.answer("\n".join([f"📊 {title}", "", *(rows or ["—"]), "", f"{total}: {owner.answered}"]))
+    await message.answer("\n".join([f"📊 {title}", "", *(rows or ["—"]), "", f"{total}: {total_answers(owner)}"]))
 
 
 @router.inline_query()

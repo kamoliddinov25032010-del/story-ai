@@ -95,6 +95,21 @@ class Owner:
     open_chats: dict[str, dict] = field(default_factory=dict)  # chat id -> last customer message {at, who, text}
     lead_alerted: dict[str, str] = field(default_factory=dict)  # chat id -> week a stale price lead was reported
     quiz_streak_day: str = ""  # day of the last correct answer
+    total_answered: int = 0  # all answers ever; `answered` above is only today's
+    contacts: dict[str, dict] = field(default_factory=dict)  # chat id -> {name, at}: who wrote, newest last
+
+
+def answers_by_day(owner: Owner) -> dict[str, int]:
+    """Answers per day including the current one (`days` holds only finished days)."""
+    counts = dict(owner.days)
+    if owner.stats_day and owner.answered:
+        counts[owner.stats_day] = owner.answered
+    return counts
+
+
+def total_answers(owner: Owner) -> int:
+    """All answers ever. Data saved before `total_answered` existed is estimated from the recent days."""
+    return owner.total_answered or sum(answers_by_day(owner).values())
 
 
 class AssistantStore:

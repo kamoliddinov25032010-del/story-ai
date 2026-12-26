@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from app.bot.store import AssistantStore
@@ -15,7 +16,7 @@ class AnalyticsTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.store = AssistantStore(str(Path(self._tmp.name) / "assistant.json"))
-        self.api = MiniApi(self.store, PRICES)
+        self.api = MiniApi(self.store, PRICES, local_now=lambda: datetime(2026, 12, 25, tzinfo=timezone.utc))
 
     def tearDown(self):
         self._tmp.cleanup()

@@ -11,7 +11,7 @@ import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from app.bot.store import Owner
+from app.bot.store import Owner, answers_by_day
 
 USERS_PAGE = 15  # admin user list page size
 MINUTES_PER_ANSWER = 2  # rough time an owner saves for each reply the bot sent
@@ -148,8 +148,8 @@ def gap_key(text: str) -> str:
 
 def digest_numbers(owner: Owner, now: datetime) -> dict:
     """Last seven days in plain numbers; shared by the bot's digest and the Mini App."""
-    since = (now - timedelta(days=7)).strftime("%Y-%m-%d")
-    answered = sum(count for day, count in owner.days.items() if day >= since)
+    since = (now - timedelta(days=6)).strftime("%Y-%m-%d")  # today and the six days before it
+    answered = sum(count for day, count in answers_by_day(owner).items() if day >= since)
     missed = sum(count for day, count in owner.unanswered_days.items() if day >= since)
     handled = answered + missed
     top = sorted(owner.gap_counts.items(), key=lambda kv: -kv[1])[:3]
@@ -331,7 +331,8 @@ class EngagementFeatures:
 
     @staticmethod
     def last_day(owner: Owner) -> str:
-        days = list(owner.days) + list(owner.unanswered_days)
+        counts = [*answers_by_day(owner).items(), *owner.unanswered_days.items()]
+        days = [day for day, count in counts if count]  # a day with nothing in it is not activity
         return max(days) if days else ""
 
     def active_owners(self, today: str) -> list[Owner]:

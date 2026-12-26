@@ -10,11 +10,12 @@ from __future__ import annotations
 import re
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from app.bot.engagement import TEMPLATES, digest_numbers, gap_key, repeated_questions
-from app.bot.store import AssistantStore
+from app.bot.premium import ANSWER_MAX, KEY_MAX, MILESTONES, QUICK_MAX
+from app.bot.store import AssistantStore, answers_by_day, total_answers
 
 MAX_INFO = 8000
 MAX_DRAFT = 4000
@@ -25,6 +26,9 @@ MODES = ("off", "draft", "auto")
 GROUP_MODES = ("mention", "all", "off")
 REPLY_WHEN = ("", "inside", "outside")
 SWITCHES = ("swear", "links", "flood", "clean")
+PAUSE_HOURS = (0, 1, 3, 8)
+MUTE_SECONDS = 24 * 3600
+MINUTES_PER_ANSWER = 2  # the same estimate the weekly digest uses
 PLANS = (("start", "Start"), ("plus", "Pro"), ("business", "Business"))
 TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
@@ -63,7 +67,11 @@ class MiniApi:
     def __init__(self, store: AssistantStore, prices: dict[str, int], now: Callable[[], float] = time.time,
                  runner: Callable[[Callable[[], object]], object] | None = None,
                  sender: Callable[[int, str], tuple[str, object]] | None = None,
-                 deliver: Callable[[object], None] | None = None):
+                 deliver: Callable[[object], None] | None = None,
+                 replier: Callable[[int, str, str], tuple[str, object]] | None = None,
+                 premium: Callable[[int], bool] | None = None,
+                 banned: Callable[[int], bool] | None = None,
+                 local_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
         self.store = store
         self.defaults = prices  # the bot's price defaults, used until the owner sets their own
         self.now = now
@@ -72,9 +80,22 @@ class MiniApi:
         # sender(uid, draft_id) -> (status, outgoing message); deliver(message) sends it through Telegram
         self._sender = sender
         self._deliver = deliver
+        self._replier = replier  # replier(uid, question_id, text) -> (status, outgoing message)
+        self._premium = premium  # premium(uid) and banned(uid) are asked from the request's own thread
+        self._banned = banned
+        self._local_now = local_now  # the bot's clock: the per-day counters are keyed by its local date
+        self._is_premium = False
         self._lock = threading.Lock()
         self._routes = [
             ("GET", r"^/api/me$", self._me),
+            ("GET", r"^/api/home$", self._home),
+            ("POST", r"^/api/pause$", self._pause),
+            ("POST", r"^/api/questions/(\w+)/reply$", self._question_reply),
+            ("GET", r"^/api/customers/(-?\d+)$", self._customer_get),
+            ("POST", r"^/api/customers/(-?\d+)/mute$", self._customer_mute),
+            ("GET", r"^/api/quick$", self._quick_get),
+            ("POST", r"^/api/quick$", self._quick_set),
+            ("POST", r"^/api/quick/delete$", self._quick_delete),
             ("GET", r"^/api/inbox$", self._inbox),
             ("POST", r"^/api/drafts/(\w+)/text$", self._draft_text),
             ("POST", r"^/api/drafts/(\w+)/send$", self._draft_send),
@@ -101,7 +122,15 @@ class MiniApi:
         ]
 
     def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
-        return self._runner(lambda: self._dispatch(method, path, body, uid))
+        if self._banned is not None and self._banned(uid):
+            return 403, {"error": "Hisobingiz bloklangan"}
+        premium = bool(self._premium and path.startswith("/api/quick") and self._premium(uid))
+
+        def run() -> tuple[int, dict]:
+            self._is_premium = premium
+            return self._dispatch(method, path, body, uid)
+
+        return self._runner(run)
 
     def _dispatch(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
         for verb, pattern, fn in self._routes:
@@ -146,7 +175,8 @@ class MiniApi:
         questions = [{"id": q.get("id", ""), "chat_id": str(q.get("chat_id", "")),
                       "who": q.get("who", ""), "text": q.get("text", "")}
                      for q in self.store.owner(uid).questions]
-        return {"drafts": drafts, "questions": questions}
+        quick = [{"key": key, "answer": answer} for key, answer in self.store.owner(uid).quick.items()]
+        return {"drafts": drafts[::-1], "questions": questions[::-1], "quick": quick}
 
     def _draft_text(self, uid: int, body: dict, draft_id: str) -> dict:
         draft = self._own_draft(uid, draft_id)
@@ -201,35 +231,88 @@ class MiniApi:
     def _gaps(self, uid: int, body: dict) -> dict:
         return {"items": repeated_questions(self.store.owner(uid))}
 
-    def _gap_answer(self, uid: int, body: dict) -> dict:
-        owner = self.store.owner(uid)
-        question = _text(body, "question", 200, required=True)
-        answer = _text(body, "answer", 1000, required=True)
+    def _learn(self, owner, question: str, answer: str) -> bool:
+        """Append a question and answer to the knowledge base; False when it does not fit."""
         entry = f"Savol: {question}\nJavob: {answer}"
         if len(owner.info) + len(entry) + 2 > MAX_INFO:
-            raise ApiError(400, "Bilim bazasi to'lib qoldi. Matnni qisqartiring.")
+            return False
         owner.info = f"{owner.info.rstrip()}\n\n{entry}" if owner.info else entry
         owner.gap_counts.pop(gap_key(question), None)  # answered, so it stops showing up
+        return True
+
+    def _gap_answer(self, uid: int, body: dict) -> dict:
+        question = _text(body, "question", 200, required=True)
+        answer = _text(body, "answer", 1000, required=True)
+        if not self._learn(self.store.owner(uid), question, answer):
+            raise ApiError(400, "Bilim bazasi to'lib qoldi. Matnni qisqartiring.")
         return self._saved({"ok": True})
+
+    def _question_reply(self, uid: int, body: dict, question_id: str) -> dict:
+        if self._replier is None or self._deliver is None:
+            raise ApiError(503, "Yuborish hozir o'chiq")
+        text = _text(body, "text", MAX_DRAFT, required=True)
+        owner = self.store.owner(uid)
+        question = next((q for q in owner.questions if q.get("id") == question_id), None)
+        if question is None:
+            raise ApiError(404, "Bu savol allaqachon yopilgan")
+        status, message = self._replier(uid, question_id, text)
+        if status == "expired":
+            raise ApiError(404, "Bu savol allaqachon yopilgan")
+        if status == "not_connected":
+            raise ApiError(409, "Biznes ulanishi yo'q yoki javob berish ruxsati yo'q")
+        learned = bool(body.get("learn")) and self._learn(owner, question.get("text", "")[:200], text[:1000])
+        self._deliver(message)
+        return self._saved({"ok": True, "learned": learned})
 
     def _kb_set(self, uid: int, body: dict) -> dict:
         self.store.owner(uid).info = _text(body, "info", MAX_INFO)
         return self._saved({"ok": True})
 
+    def _week(self, owner) -> list[dict]:
+        """The last seven local days, today last, with zeros for quiet days."""
+        today = self._local_now().date()
+        answered = answers_by_day(owner)
+        days = [f"{today - timedelta(days=back):%Y-%m-%d}" for back in range(6, -1, -1)]
+        return [{"day": day, "count": answered.get(day, 0), "missed": owner.unanswered_days.get(day, 0)}
+                for day in days]
+
     def _stats(self, uid: int, body: dict) -> dict:
         owner = self.store.owner(uid)
-        days = sorted(owner.days.items())[-14:]
-        week_answered = sum(count for _, count in days[-7:])
-        week_missed = sum(owner.unanswered_days.values())
-        handled = week_answered + week_missed
-        return {"answered": owner.answered, "week": week_answered,
+        week = self._week(owner)
+        answered, missed = sum(d["count"] for d in week), sum(d["missed"] for d in week)
+        total = total_answers(owner)
+        return {"today": week[-1]["count"], "week": answered, "missed": missed, "total": total,
+                "hours": round(total * MINUTES_PER_ANSWER / 60, 1),
                 "pending": len(self._drafts_of(uid)) + len(owner.questions),
-                "unanswered": len(owner.unanswered), "mode": owner.mode,
-                "rate_week": round(100 * week_answered / handled) if handled else None,
-                "days": [{"day": day, "count": count} for day, count in days],
-                "missed_days": [{"day": day, "count": count} for day, count in sorted(owner.unanswered_days.items())],
-                "digest": digest_numbers(owner, datetime.now(timezone.utc)),
+                "rate_week": round(100 * answered / (answered + missed)) if answered + missed else None,
+                "answered": week[-1]["count"], "days": week,
+                "missed_days": [{"day": d["day"], "count": d["missed"]} for d in week if d["missed"]],
+                "digest": digest_numbers(owner, self._local_now()),
                 "gaps": repeated_questions(owner)}
+
+    def _home(self, uid: int, body: dict) -> dict:
+        owner = self.store.owner(uid)
+        stats = self._stats(uid, body)
+        waiting = [{"who": d.who, "text": d.question or d.text, "kind": "draft"}
+                   for _, d in self._drafts_of(uid)]
+        waiting += [{"who": q.get("who", ""), "text": q.get("text", ""), "kind": "question"}
+                    for q in owner.questions]
+        total = stats["total"]
+        return {"mode": owner.mode, "paused_until": owner.paused_until if owner.paused_until > self.now() else 0,
+                "today": stats["today"], "week": stats["week"], "days": stats["days"],
+                "total": total, "hours": stats["hours"], "pending": len(waiting), "waiting": waiting[::-1][:3],
+                "next_milestone": next((m for m in MILESTONES if m > total), None),
+                "gaps": len(stats["gaps"]),
+                "setup": {"connected": bool(owner.connection_id and owner.can_reply), "kb": bool(owner.info.strip()),
+                          "mode": owner.mode != "off", "hours": owner.work_start >= 0}}
+
+    def _pause(self, uid: int, body: dict) -> dict:
+        hours = body.get("hours")
+        if type(hours) is not int or hours not in PAUSE_HOURS:
+            raise ApiError(400, "Noto'g'ri muddat")
+        owner = self.store.owner(uid)
+        owner.paused_until = self.now() + hours * 3600 if hours else 0
+        return self._saved({"paused_until": owner.paused_until})
 
     def _mode(self, uid: int, body: dict) -> dict:
         mode = body.get("mode")
@@ -300,6 +383,8 @@ class MiniApi:
     def _group_post(self, uid: int, body: dict, chat: str) -> dict:
         group = self._own_group(uid, chat)
         time_text = body.get("time", "")
+        if not time_text and _text(body, "text", MAX_POST):  # do not silently throw the typed text away
+            raise ApiError(400, "Post vaqtini tanlang")
         if not time_text:
             group.daily_time, group.daily_text, group.daily_sent = -1, "", ""
         else:
@@ -325,28 +410,81 @@ class MiniApi:
             owner.customer_notes.pop(chat, None)
         return self._saved({"note": note})
 
-    def _customers(self, uid: int, body: dict) -> dict:
+    def _people(self, uid: int) -> dict[str, dict]:
+        """Every customer chat this owner has: seen, waiting, remembered or annotated."""
         owner = self.store.owner(uid)
-        now = self.now()
         people: dict[str, dict] = {}
 
-        def touch(chat_id: object, who: str, text: str) -> None:
-            if chat_id in (None, ""):
-                return
+        def person(chat_id: object) -> dict:
             key = str(chat_id)
-            row = people.setdefault(key, {"chat_id": key, "name": "", "messages": 0, "last": ""})
-            row["messages"] += 1
-            if who and not row["name"]:
-                row["name"] = who
-            if text:
-                row["last"] = text[:200]
+            return people.setdefault(key, {"chat_id": key, "name": "", "last": "", "last_role": "customer",
+                                           "at": 0, "messages": 0, "waiting": False})
 
-        for _, draft in self._drafts_of(uid):
-            touch(draft.chat_id, draft.who, draft.question or draft.text)
-        for question in owner.questions:
-            touch(question.get("chat_id"), question.get("who", ""), question.get("text", ""))
-        for row in people.values():
-            row["muted"] = owner.muted_chats.get(row["chat_id"], 0) > now
-            row["note"] = owner.customer_notes.get(row["chat_id"], "")
-        rows = sorted(people.values(), key=lambda row: -row["messages"])[:100]
-        return {"customers": rows}
+        for key, pairs in self.store.histories.items():
+            owner_id, chat_id = key.split(":", 1)
+            if owner_id == str(uid) and pairs:
+                role, text = pairs[-1]
+                person(chat_id).update(last=text[:200], last_role=role)
+        for chat_id, contact in owner.contacts.items():
+            person(chat_id).update(name=contact.get("name", ""), at=contact.get("at", 0))
+        pending = [(d.chat_id, d.who, d.question or d.text) for _, d in self._drafts_of(uid)]
+        pending += [(q.get("chat_id"), q.get("who", ""), q.get("text", "")) for q in owner.questions]
+        for chat_id, who, text in pending:
+            if chat_id in (None, ""):
+                continue
+            row = person(chat_id)
+            row.update(waiting=True, messages=row["messages"] + 1,  # messages still waiting for an answer
+                       name=row["name"] or who, last=row["last"] or text[:200])
+        for chat_id in owner.customer_notes:
+            person(chat_id)
+        now = self.now()
+        for chat_id, row in people.items():
+            row["muted"] = owner.muted_chats.get(chat_id, 0) > now
+            row["note"] = owner.customer_notes.get(chat_id, "")
+        return people
+
+    def _customers(self, uid: int, body: dict) -> dict:
+        rows = sorted(self._people(uid).values(), key=lambda row: (not row["waiting"], -row["at"]))
+        return {"customers": rows[:200], "total": len(rows)}
+
+    def _customer_get(self, uid: int, body: dict, chat: str) -> dict:
+        row = self._people(uid).get(chat)
+        if row is None:  # also covers another owner's customer
+            raise ApiError(404, "Mijoz topilmadi")
+        history = [{"role": role, "text": text} for role, text in self.store.histories.get(f"{uid}:{chat}", [])]
+        return {**row, "history": history}
+
+    def _customer_mute(self, uid: int, body: dict, chat: str) -> dict:
+        if chat not in self._people(uid):
+            raise ApiError(404, "Mijoz topilmadi")
+        muted = body.get("muted")
+        if not isinstance(muted, bool):
+            raise ApiError(400, "muted rost yoki yolg'on bo'lishi kerak")
+        owner = self.store.owner(uid)
+        if muted:
+            owner.muted_chats[chat] = self.now() + MUTE_SECONDS
+        else:
+            owner.muted_chats.pop(chat, None)
+        return self._saved({"muted": muted})
+
+    # ------------------------------------------------------------ ready-made answers (paid, as in the bot)
+    def _quick_get(self, uid: int, body: dict) -> dict:
+        quick = self.store.owner(uid).quick
+        return {"premium": self._is_premium, "limit": QUICK_MAX,
+                "items": [{"key": key, "answer": answer} for key, answer in quick.items()]}
+
+    def _quick_set(self, uid: int, body: dict) -> dict:
+        if not self._is_premium:
+            raise ApiError(402, "Tayyor javoblar pullik tarifda ishlaydi")
+        key = _text(body, "key", KEY_MAX, required=True).casefold()
+        answer = _text(body, "answer", ANSWER_MAX, required=True)
+        quick = self.store.owner(uid).quick
+        if key not in quick and len(quick) >= QUICK_MAX:
+            raise ApiError(400, f"Ko'pi bilan {QUICK_MAX} ta tayyor javob saqlanadi")
+        quick[key] = answer
+        return self._saved({"ok": True})
+
+    def _quick_delete(self, uid: int, body: dict) -> dict:
+        if self.store.owner(uid).quick.pop(_text(body, "key", KEY_MAX, required=True).casefold(), None) is None:
+            raise ApiError(404, "Topilmadi")
+        return self._saved({"ok": True})

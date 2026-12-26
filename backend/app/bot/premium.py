@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from app.bot.plans import NEEDS
-from app.bot.store import Owner
+from app.bot.store import Owner, total_answers
 from app.bot.texts import t
 from app.repositories import UserRecord
 
@@ -66,9 +66,11 @@ class PremiumFeatures:
 
     def count_answer(self, owner: Owner) -> None:
         self._today(owner)
+        total = total_answers(owner) + 1
         owner.answered += 1
-        if owner.answered in MILESTONES:  # the scheduler tells the owner about it, see engagement_tick
-            owner.milestones_due.append(owner.answered)
+        owner.total_answered = total
+        if total in MILESTONES:  # the scheduler tells the owner about it, see engagement_tick
+            owner.milestones_due.append(total)
 
     def count_unanswered(self, owner: Owner, who: str, message: str) -> None:
         today = self._today(owner)

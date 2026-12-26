@@ -91,13 +91,10 @@ class ButtonUI:
             question = next((q for q in owner.questions if q["id"] == data), None)
             if question is None:
                 return [Out(tg, t(lang, "expired"))]
-            if question["connection_id"] and question["connection_id"] != owner.connection_id:
-                return [Out(tg, t(lang, "not_connected"))]
-            owner.questions = [q for q in owner.questions if q["id"] != data]
-            self._history[(tg, question["chat_id"])].append(("owner", text))
-            self.count_answer(owner)
-            return [Out(question["chat_id"], text[:4000], connection_id=question["connection_id"]),
-                    Out(tg, t(lang, "answer_sent"), menu=lang)]
+            status, message = self.answer_question(tg, data, text)
+            if status != "ok":
+                return [Out(tg, t(lang, status))]
+            return [message, Out(tg, t(lang, "answer_sent"), menu=lang)]
         if kind == "admin_id":
             return await self.admin_card(tg, lang, text)
         if kind in ("broadcast", "message"):

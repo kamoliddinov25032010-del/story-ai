@@ -38,6 +38,7 @@ OWNER_PAUSE_SECONDS = 600  # the owner is talking themselves: stay out of the wa
 PREMIUM_DAYS = 30
 MAX_DRAFTS = 500
 MUTE_SECONDS = 24 * 3600  # "stay silent with this customer" from a draft
+CONTACTS_MAX = 500  # per owner
 QUESTIONS_MAX = 20
 CUSTOMER_HOURLY_LIMIT = 10  # AI replies per customer chat per hour: stops one spammer draining the owner's quota
 CUSTOMER_WINDOW_SECONDS = 3600
@@ -118,7 +119,31 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         del self._drafts[draft_id]
         self._remember((tg, draft.chat_id), "owner", draft.text)
         self.count_answer(owner)
-        return "ok", Out(draft.chat_id, draft.text, connection_id=draft.connection_id)
+        return "ok", Out(draft.chat_id, draft.text, connection_id=draft.connection_id, actor=tg)
+
+    def answer_question(self, tg: int, question_id: str, text: str) -> tuple[str, Out | None]:
+        """The owner's own answer to a waiting question: ("ok", the message to send) or an error status.
+
+        A group question has no business connection and is answered by the bot in that group.
+        """
+        owner = self.store.owner(tg)
+        question = next((q for q in owner.questions if q.get("id") == question_id), None)
+        if question is None:
+            return "expired", None
+        connection = question.get("connection_id", "")
+        if connection and (connection != owner.connection_id or not owner.can_reply):
+            return "not_connected", None
+        owner.questions = [q for q in owner.questions if q.get("id") != question_id]
+        self._remember((tg, question["chat_id"]), "owner", text[:4000])
+        self.count_answer(owner)
+        return "ok", Out(question["chat_id"], text[:4000], connection_id=connection, actor=tg)
+
+    def _remember_contact(self, owner: Owner, chat_id: int, who: str) -> None:
+        """Names for the customer list. Re-inserted on every message, so the oldest is dropped first."""
+        owner.contacts.pop(str(chat_id), None)
+        owner.contacts[str(chat_id)] = {"name": who[:40], "at": self.now().timestamp()}
+        while len(owner.contacts) > CONTACTS_MAX:
+            del owner.contacts[next(iter(owner.contacts))]
 
     def flush(self) -> None:
         """Write everything now. Used for payments, plan changes and shutdown."""
@@ -396,6 +421,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if unreadable:
             text = f"[{kind or 'media'}]"
         history = list(self._history[key])
+        self._remember_contact(owner, chat_id, who)
         self._remember(key, "customer", text)
         self.note_customer_chat(owner, chat_id, who, text)
         user = await self.services.users.get_by_telegram_id(owner.telegram_id)
@@ -467,6 +493,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
     def _remember(self, key: tuple[int, int], role: str, text: str) -> None:
         """Last messages of a customer chat, kept in the store so they survive a restart."""
         self._history[key].append((role, text))
+        if role == "owner":  # answered (by hand, by the bot or from a draft): nobody is waiting here any more
+            self.note_owner_reply(self.store.owner(key[0]), key[1])
         self.store.histories[f"{key[0]}:{key[1]}"] = [list(pair) for pair in self._history[key]]
         self.store.save()
 

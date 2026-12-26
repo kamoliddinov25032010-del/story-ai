@@ -100,12 +100,33 @@ async def main() -> None:
                 await send(bot, [out], assistant)
             except Exception:
                 log.exception("sending an approved draft failed")
+                if out.actor:  # the Mini App already said "sent": tell the owner it did not arrive
+                    try:
+                        await bot.send_message(
+                            out.actor, f"⚠️ Javob mijozga yetib bormadi. Uni qo'lda yuboring:\n\n{out.text}"[:4000])
+                    except Exception:
+                        log.exception("could not warn the owner about a failed send")
 
         def deliver(out) -> None:
             loop.create_task(deliver_one(out))  # runs on the loop: the sender is called there
 
+        def premium(uid: int) -> bool:  # called from the HTTP thread
+            async def look_up() -> bool:
+                user = await services.users.get_by_telegram_id(uid)
+                return user is not None and not user.is_banned and await assistant.is_premium(user)
+
+            return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
+
+        def banned(uid: int) -> bool:
+            async def look_up() -> bool:
+                user = await services.users.get_by_telegram_id(uid)
+                return user is not None and user.is_banned
+
+            return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
+
         start_miniapp(MiniApi(store, prices, runner=on_loop,
-                              sender=assistant.send_draft, deliver=deliver),
+                              sender=assistant.send_draft, deliver=deliver, replier=assistant.answer_question,
+                              premium=premium, banned=banned, local_now=assistant.local_now),
                       settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))

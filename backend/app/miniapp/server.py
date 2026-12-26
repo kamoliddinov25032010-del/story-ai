@@ -58,7 +58,11 @@ def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
             body = self._body()
             if body is None:
                 return
-            status, payload = api.handle(method, path, body, uid)
+            try:
+                status, payload = api.handle(method, path, body, uid)
+            except Exception:  # without this the browser only sees a dropped connection
+                log.exception("request failed: %s %s", method, path)
+                status, payload = 500, {"error": "Serverda xatolik. Birozdan keyin qayta urinib ko'ring."}
             self._send(status, payload)
 
         def _auth(self) -> int | None:
@@ -102,6 +106,7 @@ def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
             self.send_response(200)
             self.send_header("Content-Type", TYPES.get(target.suffix, "application/octet-stream"))
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")  # an update must not be hidden by a cached page
             for name, value in SECURITY_HEADERS.items():
                 self.send_header(name, value)
             self.end_headers()

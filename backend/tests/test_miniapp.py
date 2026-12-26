@@ -7,6 +7,7 @@ import http.client
 import json
 import time
 import unittest
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from app.bot.store import AssistantStore, Draft, Group
@@ -183,14 +184,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((row["chat_id"], row["name"], row["messages"]), ("10", "Ali", 2))
         self.assertTrue(row["muted"])
 
-    def test_stats_last_fourteen_days(self):
-        self.store.owner(1).answered = 5
-        self.store.owner(1).days = {f"2026-12-{day:02d}": day for day in range(1, 21)}
-        _, stats = self.call("GET", "/api/stats")
-        self.assertEqual(len(stats["days"]), 14)
-        self.assertEqual(stats["days"][0]["day"], "2026-12-07")
-        self.assertEqual(stats["week"], sum(range(14, 21)))
-        self.assertEqual(stats["answered"], 5)
+    def test_stats_cover_the_last_seven_days_including_today(self):
+        api = MiniApi(self.store, PRICES, local_now=lambda: datetime(2026, 12, 20, tzinfo=timezone.utc))
+        owner = self.store.owner(1)
+        owner.stats_day, owner.answered = "2026-12-20", 5
+        owner.days = {f"2026-12-{day:02d}": day for day in range(13, 20)}
+        _, stats = api.handle("GET", "/api/stats", {}, 1)
+        self.assertEqual([d["day"] for d in stats["days"]], [f"2026-12-{day}" for day in range(14, 21)])
+        self.assertEqual(stats["week"], sum(range(14, 20)) + 5)
+        self.assertEqual(stats["today"], 5)
 
     def test_unknown_route_is_not_found(self):
         self.assertEqual(self.call("GET", "/api/nothing")[0], 404)
