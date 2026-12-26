@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from app.ai.grounding import reply_problem
+from app.ai.reply_check import clean_reply
 from app.bot.engagement import EngagementFeatures
 from app.bot.fun import FunFeatures
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
@@ -502,10 +503,12 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             await self.services.usage.refund(user.id, "reply")
             return []
 
-        reply = (result.reply or "").strip()
-        if result.can_answer and reply and not self._reply_is_safe(reply, owner.info):
+        reply = self._clean(result.reply or "", text, owner.info) if result.can_answer else None
+        if result.can_answer and reply is None:
             log.warning("unsafe reply blocked owner=%s", owner.telegram_id)
             result = result.model_copy(update={"can_answer": False})
+        elif reply is not None:
+            result = result.model_copy(update={"reply": reply})
         if not result.can_answer or not result.reply:
             return self._needs_owner(owner, lang, connection_id, chat_id, who, text)
         return self._answer(owner, lang, connection_id, chat_id, who, text, result.reply)
@@ -558,15 +561,17 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         hits.append(now)
         return True
 
+    @classmethod
+    def _reply_is_safe(cls, reply: str, info: str, message: str = "") -> bool:
+        return cls._clean(reply, message, info) is not None
+
     @staticmethod
-    def _reply_is_safe(reply: str, info: str) -> bool:
-        """Checks on the model's output before it reaches a customer (see app/ai/grounding.py)."""
-        if len(reply) > REPLY_MAX_CHARS:
-            return False
-        problem = reply_problem(reply, info)
-        if problem:
-            log.info("reply withheld: %s", problem)
-        return problem is None
+    def _clean(reply: str, message: str, info: str) -> str | None:
+        """The model's reply ready to send, or None (see app/ai/reply_check.py and app/ai/grounding.py)."""
+        cleaned = clean_reply(reply.strip(), message, info, reply_problem)
+        if cleaned is None:
+            log.info("reply withheld by the reply check")
+        return cleaned
 
     def _answer(self, owner: Owner, lang: str, connection_id: str, chat_id: int, who: str, text: str,
                 reply: str) -> list[Out]:

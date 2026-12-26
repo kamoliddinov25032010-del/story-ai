@@ -85,8 +85,8 @@ class GroupFeatures:
                 await self.services.usage.refund(user.id, "reply")
                 log.exception("group reply failed owner=%s", owner.telegram_id)
                 return self._notify_once(owner.telegram_id, lang, "ai_down")
-            reply = (result.reply or "").strip()
-            if not result.can_answer or not reply or not self._reply_is_safe(reply, owner.info):
+            reply = self._clean(result.reply or "", text, owner.info) if result.can_answer else None
+            if not reply:
                 if not addressed:  # ordinary chatter: stay silent
                     return []
                 who = (sender_name or "?")[:60]
