@@ -806,6 +806,21 @@
     root.addEventListener("input", onInput);
   }
 
+  // Bosilgan joydan to'lqin tarqaladi
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".btn, .pill, .item");
+    if (!el || el.disabled || calm()) return;
+    const box = el.getBoundingClientRect();
+    const size = Math.max(box.width, box.height) * 2;
+    const wave = document.createElement("span");
+    wave.className = "ripple";
+    wave.style.width = wave.style.height = `${size}px`;
+    wave.style.left = `${e.clientX - box.left - size / 2}px`;
+    wave.style.top = `${e.clientY - box.top - size / 2}px`;
+    el.append(wave);
+    setTimeout(() => wave.remove(), 650);
+  });
+
   tabs.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-tab]");
     if (!btn) return;

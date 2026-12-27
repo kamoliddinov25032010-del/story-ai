@@ -1,15 +1,17 @@
 /* Story AI: a shop assistant's desk. The conversation bubble is the one signature shape:
    what a customer wrote sits on the left, what was answered sits on the right. */
 :root {
-  --bg: #eef1f8;
+  --bg: #f1effc;
   --surface: #ffffff;
-  --sunken: #f4f6fb;
-  --line: #dde2ee;
-  --text: #16203a;
-  --muted: #626c86;
-  --brand: #3346d3;
+  --sunken: #f5f3fd;
+  --line: #e2ddf5;
+  --text: #1b1640;
+  --muted: #676188;
+  --brand: #5b3fe4;
   --brand-ink: #ffffff;
-  --brand-soft: #e7eafc;
+  --brand-soft: #ece7ff;
+  --grad: linear-gradient(135deg, #7c3aed, #4f46e5 50%, #2563eb);
+  --glow: rgba(99, 70, 235, .35);
   --ok: #0f7a56;
   --warn: #9a5b00;
   --warn-soft: #fdf0d9;
@@ -20,15 +22,17 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0e1320;
-  --surface: #171e2f;
-  --sunken: #121827;
-  --line: #273149;
-  --text: #e9edf8;
-  --muted: #98a3bf;
-  --brand: #8b99ff;
-  --brand-ink: #0e1320;
-  --brand-soft: #222a4d;
+  --bg: #0f0c22;
+  --surface: #1a1636;
+  --sunken: #14112b;
+  --line: #2f2958;
+  --text: #edebff;
+  --muted: #a39ec8;
+  --brand: #a996ff;
+  --brand-ink: #100c26;
+  --brand-soft: #2b2357;
+  --grad: linear-gradient(135deg, #c4a5ff, #a5a8ff 50%, #7cb8ff);
+  --glow: rgba(150, 130, 255, .3);
   --ok: #4ccb9b;
   --warn: #f0b44c;
   --warn-soft: #3a2d14;
@@ -49,7 +53,7 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-body { display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+body { background: transparent; isolation: isolate; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 
 h1, h2, h3, p { margin: 0; }
 h1 { flex: 1; font-size: 22px; letter-spacing: -.02em; }
@@ -76,8 +80,8 @@ button:disabled { opacity: .5; cursor: default; }
 }
 
 /* Screen change: one short movement in the direction of travel. Refreshes stay still. */
-.view.enter > * { animation: enter .34s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
-@keyframes enter { from { opacity: 0; transform: translate(calc(var(--dir, 0) * 20px), 8px); } }
+.view.enter > * { animation: enter .55s var(--spring) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes enter { from { opacity: 0; transform: translate(calc(var(--dir, 0) * 40px), 26px) scale(.94); } }
 
 /* ---------------------------------------------------------------- surfaces */
 .card { background: var(--surface); border-radius: 20px; padding: 16px; margin-bottom: 12px; }
@@ -266,4 +270,40 @@ label input, label select { margin-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::view-transition-new(root) { animation: none !important; transition: none !important; }
+}
+
+/* ---------------------------------------------------------------- gradient and motion */
+.btn.primary, .bubble.me, .segmented i, .progress i, .bar:not(.missed) i { background: var(--grad); }
+.hero { background: var(--grad); background-size: 220% 220%; animation: flow 7s ease-in-out infinite alternate; box-shadow: 0 16px 34px -18px var(--glow); }
+.view.enter > .hero { animation: enter .55s var(--spring) backwards, flow 7s ease-in-out infinite alternate; }
+@keyframes flow { from { background-position: 0 0; } to { background-position: 100% 100%; } }
+
+.hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%; background: currentColor; opacity: .12; pointer-events: none; animation: float 6s ease-in-out infinite alternate; }
+.hero::before { width: 150px; height: 150px; top: -60px; right: -40px; }
+.hero::after { width: 90px; height: 90px; bottom: -40px; right: 30%; animation-duration: 4.5s; animation-direction: alternate-reverse; }
+
+:root[data-theme="dark"] .hero { background-image: linear-gradient(135deg, #5b21b6, #3730a3 50%, #1e40af); color: #fff; }
+:root[data-theme="dark"] .hero .btn { background: #fff; color: #4c1d95; }
+
+/* two soft colour clouds drifting behind the page */
+body::before, body::after { content: ""; position: fixed; z-index: -1; width: 340px; height: 340px; border-radius: 50%; pointer-events: none; animation: float 11s ease-in-out infinite alternate; }
+body::before { top: -90px; left: -110px; background: radial-gradient(closest-side, rgba(124, 58, 237, .24), transparent); }
+body::after { bottom: -60px; right: -120px; background: radial-gradient(closest-side, rgba(37, 99, 235, .24), transparent); animation-duration: 14s; animation-direction: alternate-reverse; }
+@keyframes float { to { transform: translate(46px, 60px) scale(1.18); } }
+
+h1 { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card, .figure, .list { box-shadow: 0 8px 24px -18px var(--glow); }
+.btn.primary { box-shadow: 0 8px 18px -10px var(--glow); }
+.icon-tile, .avatar { transition: transform .4s var(--spring); }
+.item:active .icon-tile, .item:active .avatar { transform: scale(1.15) rotate(-8deg); }
+.empty svg { animation: bob 2.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-9px) rotate(-4deg); } }
+
+/* a wave from the point that was touched (app.js adds the element) */
+.btn, .pill, .item { position: relative; overflow: hidden; }
+.ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .22; pointer-events: none; transform: scale(0); animation: ripple .6s var(--ease) forwards; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
