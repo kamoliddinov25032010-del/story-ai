@@ -275,6 +275,16 @@ ROWS.update({
 })
 
 ROWS.update({
+    "b_privacy": ("🔒 Maxfiylik", "🔒 Конфиденциальность", "🔒 Privacy"),
+    "privacy_text": (
+        "🔒 Bot saqlaydi: biznes ma'lumotingiz, har bir mijoz chatining oxirgi 6 ta xabari, mijoz ismlari, eslatmalaringiz va javobsiz savollar.\n\nJavob tayyorlash uchun mijoz xabari AI xizmatiga yuboriladi (karta va + bilan yozilgan telefon raqamlari yashiriladi). Mijozlaringizni bundan xabardor qiling.",
+        "🔒 Бот хранит: информацию о бизнесе, последние 6 сообщений каждого чата, имена клиентов, ваши заметки и вопросы без ответа.\n\nДля ответа сообщение клиента отправляется в AI-сервис (номера карт и телефоны с + скрываются). Предупредите об этом клиентов.",
+        "🔒 The bot stores your business information, the last 6 messages of each customer chat, customer names, your notes and unanswered questions.\n\nTo write a reply, the customer's message is sent to an AI service (card numbers and phones written with + are hidden). Let your customers know."),
+    "b_erase": ("🗑 Mijozlar ma'lumotini o'chirish", "🗑 Удалить данные клиентов", "🗑 Erase customer data"),
+    "confirm_erase": ("Barcha mijoz yozishmalari, ismlari, eslatmalar, savollar va qoralamalar o'chiriladi. Qaytarib bo'lmaydi.",
+                      "Будут удалены вся переписка, имена клиентов, заметки, вопросы и черновики. Это необратимо.",
+                      "All customer messages, names, notes, questions and drafts will be deleted. This cannot be undone."),
+    "erased": ("✅ Mijozlar ma'lumoti o'chirildi.", "✅ Данные клиентов удалены.", "✅ Customer data erased."),
     "send_failed": ("⚠️ Javob mijozga yetib bormadi. Uni qo'lda yuboring:\n\n{text}",
                     "⚠️ Ответ не дошёл до клиента. Отправьте его вручную:\n\n{text}",
                     "⚠️ The reply did not reach the customer. Send it yourself:\n\n{text}"),

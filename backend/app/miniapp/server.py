@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
+from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,15 +24,33 @@ CSP = ("default-src 'self'; script-src 'self' https://telegram.org; style-src 's
        "img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://telegram.org")
 SECURITY_HEADERS = {"Content-Security-Policy": CSP, "Referrer-Policy": "no-referrer",
-                    "X-Content-Type-Options": "nosniff"}
+                    "X-Content-Type-Options": "nosniff",
+                    "Strict-Transport-Security": "max-age=31536000",
+                    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()"}
+RATE_LIMIT, RATE_WINDOW_SECONDS = 600, 60  # API calls per user; "send all" of a full inbox stays below it
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "application/javascript; charset=utf-8"}
 log = logging.getLogger("storyai.miniapp")
 
 
 def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
+    hits: dict[int, deque] = defaultdict(deque)  # only signed-in users get an entry
+    hits_lock = threading.Lock()
+
+    def too_many(uid: int) -> bool:
+        now = time.monotonic()
+        with hits_lock:
+            seen = hits[uid]
+            while seen and now - seen[0] > RATE_WINDOW_SECONDS:
+                seen.popleft()
+            if len(seen) >= RATE_LIMIT:
+                return True
+            seen.append(now)
+            return False
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "StoryAIMiniApp"
+        sys_version = ""  # do not advertise the Python version
         timeout = 30  # a client that stops sending must not hold a thread forever
 
         def log_message(self, fmt: str, *args) -> None:  # keep the bot log quiet
@@ -55,6 +75,9 @@ def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
                 return
             uid = self._auth()
             if uid is None:
+                return
+            if too_many(uid):
+                self._send(429, {"error": "So'rovlar juda ko'p. Bir daqiqadan keyin urinib ko'ring."})
                 return
             body = self._body()
             if body is None:

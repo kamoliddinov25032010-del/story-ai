@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 class ConfigError(RuntimeError):
@@ -58,7 +59,7 @@ class Settings:
     app_env: str = "development"
     log_level: str = "INFO"
 
-    telegram_bot_token: str = ""
+    telegram_bot_token: str = field(default="", repr=False)  # never printed with the settings
     admin_telegram_ids: frozenset[int] = frozenset()
 
     data_file: str = "data/store.json"  # JSON fallback and migration source; Railway needs a volume mounted here
@@ -71,7 +72,7 @@ class Settings:
     text_provider: str = ""
     text_provider_base_url: str = ""
     text_provider_model: str = ""
-    text_provider_api_key: str = ""
+    text_provider_api_key: str = field(default="", repr=False)
     ai_timeout_seconds: float = 60.0
 
     @property
@@ -83,6 +84,10 @@ class Settings:
             raise ConfigError("TELEGRAM_BOT_TOKEN is required (put it in the .env file)")
         if self.is_production and not self.data_file:
             raise ConfigError("DATA_FILE is required when APP_ENV=production (put it on a persistent volume)")
+
+        url = urlsplit(self.text_provider_base_url)
+        if url.scheme == "http" and url.hostname not in ("localhost", "127.0.0.1", "::1"):
+            raise ConfigError("TEXT_PROVIDER_BASE_URL must use https: customer messages and the API key go there")
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":

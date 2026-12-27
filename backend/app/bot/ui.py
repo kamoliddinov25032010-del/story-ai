@@ -179,6 +179,14 @@ class ButtonUI:
             return self._ask(tg, lang, "test", t(lang, "ask_test"))
         if prefix == "pz":
             return self.set_pause(tg, lang, value)
+        if prefix == "pv":  # what is stored, and erasing it (two presses)
+            if value == "yes":
+                self.erase_customer_data(tg)
+                return [Out(tg, t(lang, "erased"), menu=lang)]
+            if value == "ask":
+                return [Out(tg, t(lang, "confirm_erase"), buttons=[
+                    [(t(lang, "b_yes_delete"), "pv:yes"), (t(lang, "b_cancel"), "x:")]])]
+            return [Out(tg, t(lang, "privacy_text"), buttons=[[(t(lang, "b_erase"), "pv:ask")]])]
         if prefix == "ci":
             owner = self.store.owner(tg)
             if value == "yes":

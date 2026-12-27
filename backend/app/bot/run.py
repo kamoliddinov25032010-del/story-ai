@@ -49,6 +49,7 @@ async def scheduler(bot: Bot, assistant: Assistant) -> None:
 
 
 async def main() -> None:
+    os.umask(0o077)  # data files hold customer messages: readable by the bot's own user only
     load_dotenv()
     settings = Settings.from_env()
     settings.validate_bot()

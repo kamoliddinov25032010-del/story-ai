@@ -2,6 +2,15 @@
 from __future__ import annotations
 
 import json
+import re
+
+# Personal numbers the model never needs: a reply may only use numbers from the owner's own text.
+_CARD = re.compile(r"(?<!\d)(?:\d[ -]?){15,18}\d(?!\d)")
+_PHONE = re.compile(r"\+\d(?:[ ()-]?\d){8,14}(?!\d)")
+
+
+def mask_personal(text: str) -> str:
+    return _PHONE.sub("[phone]", _CARD.sub("[card]", text))
 
 REPLY_TONES = {
     "formal": " Use a formal, respectful business style.",
@@ -47,6 +56,7 @@ def reply_prompt(info: str, history: list[tuple[str, str]], message: str, tone: 
         'Respond with ONE JSON object only: {"thought": str, "can_answer": bool, "confidence": int, "reply": str}'
     ) + (f" The owner runs {kind}; use that business's own words for its services. "
          "Still answer only from <owner_info>." if kind else "") + REPLY_TONES.get(tone, "")
-    conversation = {"earlier": [{"from": who, "text": text} for who, text in history], "new_message": message}
+    conversation = {"earlier": [{"from": who, "text": mask_personal(text)} for who, text in history],
+                    "new_message": mask_personal(message)}
     return system, (f"<owner_info>\n{_fenced(info)}\n</owner_info>\n"
                     f"<conversation>{_dump(conversation)}</conversation>")

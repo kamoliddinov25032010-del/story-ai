@@ -150,6 +150,23 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         while len(owner.contacts) > CONTACTS_MAX:
             del owner.contacts[next(iter(owner.contacts))]
 
+    def erase_customer_data(self, tg: int) -> None:
+        """Delete everything stored about this owner's customers. Settings and mutes stay."""
+        owner = self.store.owner(tg)
+        for table in (owner.contacts, owner.customer_notes, owner.open_chats, owner.gap_counts,
+                      owner.gap_suggestions, owner.gap_alerted, owner.lead_alerted):
+            table.clear()
+        owner.questions, owner.unanswered = [], []
+        for draft_id in [key for key, draft in self._drafts.items() if draft.owner_id == tg]:
+            del self._drafts[draft_id]
+        for name in [name for name in self.store.histories if name.startswith(f"{tg}:")]:
+            del self.store.histories[name]
+        for key in [key for key in self._history if key[0] == tg]:
+            del self._history[key]
+        for key in [key for key in self._latest if key[0] == tg]:
+            self._latest[key] += 1  # a reply still being prepared is dropped
+        self.flush()
+
     def flush(self) -> None:
         """Write everything now. Used for payments, plan changes and shutdown."""
         self.save()  # plan and payment changes do not mark the stores dirty on their own
@@ -612,6 +629,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         muted = self.live_mutes(owner)
         if muted:
             rows.append([(t(lang, "b_muted", count=len(muted)), "mq:")])
+        rows.append([(t(lang, "b_privacy"), "pv:")])
         return rows
 
     def live_mutes(self, owner: Owner) -> dict[str, float]:
