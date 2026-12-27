@@ -10,7 +10,6 @@ from collections import deque
 from datetime import timedelta
 from typing import Awaitable, Callable
 
-from app.bot.fun_texts import FUN_TEXTS
 from app.bot.texts import t
 from app.errors import QuotaExceeded
 

@@ -60,6 +60,7 @@ STRINGS = {
         "gap_ai_expired": "Bu taklif eskirgan. Savol yana takrorlansa, qayta urinib ko'ring.",
         "gap_ai_done": "✅ Javob bilim bazasiga qo'shildi.",
         "gap_ai_rejected": "Taklif rad etildi.",
+        "gap_ai_full": "Bilim bazasi to'lib qoldi. Avval /info orqali matnni qisqartiring.",
         "btn_active": "🟢 Faol foydalanuvchilar", "btn_next": "Keyingi ➡️", "btn_prev": "⬅️ Oldingi",
         "active_title": "🟢 So'nggi 7 kunda faol: {count}", "users_title": "👥 Foydalanuvchilar: {count} (sahifa {page})",
         "last_seen": "Oxirgi faollik", "active_7d": "Faol (7 kun)", "never": "yo'q",
@@ -91,6 +92,7 @@ STRINGS = {
         "gap_ai_expired": "Это предложение устарело. Попробуйте снова, когда вопрос повторится.",
         "gap_ai_done": "✅ Ответ добавлен в базу знаний.",
         "gap_ai_rejected": "Предложение отклонено.",
+        "gap_ai_full": "База знаний заполнена. Сначала сократите текст через /info.",
         "btn_active": "🟢 Активные пользователи", "btn_next": "Далее ➡️", "btn_prev": "⬅️ Назад",
         "active_title": "🟢 Активны за 7 дней: {count}", "users_title": "👥 Пользователи: {count} (стр. {page})",
         "last_seen": "Последняя активность", "active_7d": "Активны (7 дней)", "never": "нет",
@@ -122,6 +124,7 @@ STRINGS = {
         "gap_ai_expired": "This suggestion has expired. Try again when the question comes back.",
         "gap_ai_done": "✅ The answer was added to the knowledge base.",
         "gap_ai_rejected": "Suggestion rejected.",
+        "gap_ai_full": "The knowledge base is full. Shorten it with /info first.",
         "btn_active": "🟢 Active users", "btn_next": "Next ➡️", "btn_prev": "⬅️ Back",
         "active_title": "🟢 Active in the last 7 days: {count}", "users_title": "👥 Users: {count} (page {page})",
         "last_seen": "Last activity", "active_7d": "Active (7 days)", "never": "none",
@@ -307,7 +310,7 @@ class EngagementFeatures:
         return [Out(tg, s["gap_ai_draft"].format(q=question, a=owner.gap_suggestions[digest]),
                     buttons=[[(s["btn_gap_ok"], f"aiok:{digest}")], [(s["btn_gap_no"], f"aino:{digest}")]])]
 
-    def gap_ai_accept(self, tg: int, lang: str, digest: str) -> list:
+    def gap_ai_accept(self, tg: int, lang: str, digest: str, limit: int = 8000) -> list:
         from app.bot.assistant import Out
 
         s, owner = _s(lang), self.store.owner(tg)
@@ -316,9 +319,9 @@ class EngagementFeatures:
         if answer is None or question is None:
             return [Out(tg, s["gap_ai_expired"])]
         entry = f"Savol: {question}\nJavob: {answer}"
-        if len(owner.info) + len(entry) + 2 > 8000:
+        if len(owner.info) + len(entry) + 2 > limit:
             owner.gap_suggestions[digest] = answer  # keep it so the owner can shorten the knowledge base first
-            return [Out(tg, s["gap_ai_expired"])]
+            return [Out(tg, s["gap_ai_full"])]
         owner.info = f"{owner.info.rstrip()}\n\n{entry}" if owner.info else entry
         owner.gap_counts.pop(question, None)
         self.save()

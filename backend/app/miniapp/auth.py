@@ -30,7 +30,7 @@ def verify_init_data(init_data: str, bot_token: str, now: float | None = None,
     check = "\n".join(f"{key}={pairs[key]}" for key in sorted(pairs))
     secret = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
     expected = hmac.new(secret, check.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, received):
+    if not hmac.compare_digest(expected.encode(), received.encode()):  # str form rejects non-ASCII with TypeError
         raise AuthError("Imzo noto'g'ri")
     try:
         auth_date = int(pairs.get("auth_date", ""))

@@ -90,7 +90,7 @@ def test_bio_schedule_and_report_run_once(tmp_path):
         assert bio.profile == ("bio", "Uydaman") and not bio.text
         assert report.text == t("uz", "report", answered=1, questions="—")
         assert await bot.tick() == []
-        bot.save()
+        bot.flush()  # save() is throttled; flush() writes now
         assert AssistantStore(str(tmp_path / "a.json")).owner(OWNER).quick == {"salom": "Salom!"}
 
     asyncio.run(go())

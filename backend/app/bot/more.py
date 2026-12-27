@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from app.bot import profiles
 from app.bot.premium import quick_answer
 from app.bot.texts import PLAN_NAMES, t
 from app.errors import QuotaExceeded
@@ -75,13 +76,13 @@ class MoreFeatures:
             return [Out(tg, t(lang, "quota"))]
         try:
             result = (await self.services.ai.generate_reply(
-                owner.info, [], question, owner.tone if premium else "normal")).data
+                owner.info, [], question, owner.tone if premium else "normal", kind=profiles.kind_of(owner))).data
         except Exception:
             await self.services.usage.refund(user.id, "reply")
             log.exception("test reply failed owner=%s", tg)
             return [Out(tg, t(lang, "ai_down"))]
-        reply = (result.reply or "").strip()
-        if not result.can_answer or not reply or not self._reply_is_safe(reply, owner.info):
+        reply = self._clean(result.reply or "", question, owner.info) if result.can_answer else None
+        if not reply:
             return [Out(tg, t(lang, "test_unknown"), buttons=again)]
         return [Out(tg, t(lang, "test_reply", reply=reply), buttons=again)]
 

@@ -14,7 +14,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.repositories import UserRecord
-from app.usage import Subscription
 
 log = logging.getLogger("storyai.store")
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import time
 import uuid
 from collections import defaultdict, deque
@@ -21,7 +20,7 @@ from app.bot.groups import GroupFeatures
 from app.bot.moderation import ModerationFeatures
 from app.bot.more import MoreFeatures
 from app.bot import profiles
-from app.bot.plans import RANK, SOLD, PlanFeatures
+from app.bot.plans import SOLD, PlanFeatures
 from app.bot.profile import ProfileFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
                              quick_answer)
@@ -138,7 +137,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         if connection and (connection != owner.connection_id or not owner.can_reply):
             return "not_connected", None
         owner.questions = [q for q in owner.questions if q.get("id") != question_id]
-        self._remember((tg, question["chat_id"]), "owner", text[:4000])
+        if connection:  # a group is not a customer chat: keep it out of the customer history
+            self._remember((tg, question["chat_id"]), "owner", text[:4000])
         self.count_answer(owner)
         return "ok", Out(question["chat_id"], text[:4000], connection_id=connection, actor=tg)
 
@@ -151,6 +151,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
 
     def flush(self) -> None:
         """Write everything now. Used for payments, plan changes and shutdown."""
+        self.save()  # plan and payment changes do not mark the stores dirty on their own
         self.services.flush()
         self.store.flush()
 
@@ -414,10 +415,15 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         """The owner's greeting for a new customer goes first, when the owner switched it on."""
         owner = self.store.by_connection(connection_id)
         first = (owner is not None and not by_bot and sender_id != owner.telegram_id
-                 and str(chat_id) not in owner.contacts)
+                 and str(chat_id) not in owner.contacts
+                 and not self._history.get((owner.telegram_id, chat_id)))  # the owner may have written first
         outs = await self._customer_message(connection_id, chat_id, sender_id, sender_name, text, by_bot, delay, kind)
         if first and owner.greet_new and owner.mode != "off" and owner.can_reply \
-                and str(chat_id) not in owner.muted_chats and profiles.greeting(owner):
+                and str(chat_id) not in owner.muted_chats and profiles.greeting(owner) \
+                and not self.is_paused(owner) and self._paused.get((owner.telegram_id, chat_id), 0) <= self._clock():
+            user = await self.services.users.get_by_telegram_id(owner.telegram_id)
+            if user is None or user.is_banned:
+                return outs
             outs = [Out(chat_id, profiles.greeting(owner), connection_id=connection_id)] + outs
         return outs
 
@@ -516,7 +522,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
     def profile_panel(self, tg: int, lang: str, owner: Owner) -> list[Out]:
         current = profiles.title(owner.profile, lang) if owner.profile in profiles.PROFILES else t(lang, "profile_none")
         rows = [[(profiles.title(key, lang), f"sp:{key}")] for key in profiles.KEYS]
-        return [Out(tg, t(lang, "profile_panel", current=current), buttons=rows)]
+        return [Out(tg, t(lang, "biztype_panel", current=current), buttons=rows)]
 
     def profile_pick(self, tg: int, lang: str, key: str) -> list[Out]:
         owner = self.store.owner(tg)
@@ -783,7 +789,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         return say(usage_help)
 
     def _notify_once(self, tg: int, lang: str, key: str) -> list[Out]:
-        mark = (tg, f"{key}:{datetime.now(timezone.utc):%Y-%m-%d}")
+        mark = (tg, f"{key}:{self.local_now():%Y-%m-%d}")  # same day as _prune uses
         if mark in self._notified:
             return []
         self._notified.add(mark)

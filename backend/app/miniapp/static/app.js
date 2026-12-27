@@ -362,8 +362,8 @@
           <div class="chips">${TEMPLATE_KEYS.map(([key, name]) => `<button class="pill" type="button" data-act="apply-tpl" data-key="${key}">${esc(name)}</button>`).join("")}</div>`}
         <form data-form="kb">
           <div class="scroller">${Object.keys(SNIPPETS).map((k) => `<button class="pill" type="button" data-act="snippet" data-snippet="${k}">+ ${k}</button>`).join("")}</div>
-          <textarea name="info" rows="8" maxlength="8000" aria-label="Biznes ma'lumoti">${esc(data.info)}</textarea>
-          <div class="row"><span class="hint" id="length">${data.info.length} / 8000</span><button class="btn primary" type="submit">Saqlash</button></div>
+          <textarea name="info" rows="8" maxlength="${Math.max(data.limit, data.info.length)}" data-limit="${data.limit}" aria-label="Biznes ma'lumoti">${esc(data.info)}</textarea>
+          <div class="row"><span class="hint" id="length">${data.info.length} / ${data.limit}</span><button class="btn primary" type="submit">Saqlash</button></div>
         </form>
       </section>
       <section class="card">
@@ -547,7 +547,7 @@
   }
 
   function updateInfo(t) {
-    $("length").textContent = `${t.value.length} / 8000`;
+    $("length").textContent = `${t.value.length} / ${t.dataset.limit}`;
     $("meter").innerHTML = meter(t.value);
   }
 
@@ -636,11 +636,15 @@
       const ids = (el.dataset.ids || "").split(",").filter(Boolean);
       let sent = 0;
       for (const id of ids) {
+        // ekranda tahrirlangan, lekin saqlanmagan matn yuboriladi, eskisi emas
+        const field = view.querySelector(`form[data-form="draft"][data-id="${id}"] textarea`);
+        const text = field ? field.value.trim() : null;
+        if (text === "") continue; // o'chirib tashlangan matn o'rniga eskisini yubormaymiz
         try {
-          await api("POST", `/drafts/${id}/send`, {});
+          await api("POST", `/drafts/${id}/send`, text === null ? {} : { text });
           sent += 1;
+          forget(`draft:${id}:`);
         } catch (_) { /* bu javob yuborilmadi, qolganlari davom etadi */ }
-        forget(`draft:${id}:`);
       }
       const all = sent === ids.length;
       haptic(all ? "success" : "warning");

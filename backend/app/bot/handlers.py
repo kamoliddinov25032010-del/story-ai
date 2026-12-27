@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatType
-from aiogram.filters import Command, CommandObject
+from aiogram.filters import Command
 from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery, ChatPermissions, ChatMemberUpdated, ErrorEvent, InlineKeyboardButton,
                            InlineKeyboardMarkup, InputProfilePhotoStatic, KeyboardButton, LabeledPrice, Message,
                            PreCheckoutQuery, ReplyKeyboardMarkup, ReplyParameters, FSInputFile, WebAppInfo)
@@ -241,8 +241,7 @@ async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
         connection_id, message.chat.id, sender.id, sender.full_name, message.text or message.caption or "",
         by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds,
         kind=message.content_type)
-    assistant.save()  # marks everything changed by this message (drafts, questions, history) ...
-    assistant.flush()  # ... and writes it now, not on the throttled schedule
+    assistant.flush()  # drafts, questions and history are written now, not on the throttled schedule
     await send(bot, outs)
 
 
@@ -274,8 +273,9 @@ async def on_photo(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    outs = await assistant.on_photo(user, message.photo[-1].file_id)
     assistant.save()
-    await send(bot, await assistant.on_photo(user, message.photo[-1].file_id))
+    await send(bot, outs)
 
 
 STATS_TITLES = {"uz": ("So'nggi 7 kun", "Jami javob"), "ru": ("Последние 7 дней", "Всего ответов"),
@@ -283,14 +283,18 @@ STATS_TITLES = {"uz": ("So'nggi 7 kun", "Jami javob"), "ru": ("Последни�
 
 
 @router.message(F.chat.type == "private", Command("stats"))
-async def on_stats(message: Message, assistant: Assistant):
+async def on_stats(message: Message, bot: Bot, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    if user.is_banned:
+        return
     owner = assistant.store.owner(user.telegram_id)
     title, total = STATS_TITLES.get(user.language_code, STATS_TITLES["en"])
     days = sorted(answers_by_day(owner).items())[-7:]
     top = max([count for _, count in days] + [1])
     rows = [f"{day[5:]}  {'▇' * round(count * 10 / top)} {count}" for day, count in days]
     await message.answer("\n".join([f"📊 {title}", "", *(rows or ["—"]), "", f"{total}: {total_answers(owner)}"]))
+    if user.telegram_id in assistant.settings.admin_telegram_ids:  # /stats is also an admin command
+        await send(bot, await assistant.on_text(user, "/stats"), assistant)
 
 
 @router.inline_query()
@@ -313,8 +317,9 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     except Exception:
         pass
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    assistant.save()
-    await send(bot, await assistant.on_text(user, message.text or ""), assistant)
+    outs = await assistant.on_text(user, message.text or "")
+    assistant.save()  # after the change, so it is not lost if the bot restarts
+    await send(bot, outs, assistant)
 
 
 # screens that open one from another: the next one takes the place of the previous message

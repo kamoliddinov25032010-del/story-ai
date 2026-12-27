@@ -60,7 +60,10 @@ class ModerationFeatures:
             return "night"
         if group.swear and has_swear(text, group.words):
             return "swear"
-        if group.links and LINK.search(text):
+        # mentioning this bot is how members ask it a question, so it does not count as a link
+        linked = re.sub(rf"@{re.escape(self.bot_username)}(?!\w)", "", text, flags=re.IGNORECASE) \
+            if self.bot_username else text
+        if group.links and LINK.search(linked):
             return "link"
         if group.flood and not edited:
             hits = self._flood.setdefault((group.chat_id, sender_id), deque())

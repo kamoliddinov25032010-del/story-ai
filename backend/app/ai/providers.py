@@ -77,6 +77,8 @@ class OpenAICompatTextProvider:
         try:
             data = resp.json()
             text = data["choices"][0]["message"]["content"]
+            if not isinstance(text, str):  # e.g. null for a refusal: the next provider may answer
+                raise ValueError("no text")
             usage = data.get("usage") or {}
             return Completion(text, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0)))
         except (KeyError, IndexError, TypeError, ValueError) as exc:

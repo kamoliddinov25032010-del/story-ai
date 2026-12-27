@@ -62,7 +62,7 @@ ADMIN_LABEL = {"uz": "🛠 Admin panel", "ru": "🛠 Админ-панель", "
 
 # key -> (uz, ru, en)
 ROWS = {
-    'profile_panel': ("🏷 Biznes sohasi: {current}\n\nSohani tanlang: bot shu soha so'zlari bilan javob beradi va bo'sh bilim bazasiga shu soha shablonini qo'yadi.", "🏷 Сфера: {current}\n\nВыберите сферу: бот будет отвечать словами этой сферы.", "🏷 Business type: {current}\n\nChoose a type: the bot answers in its words; an empty knowledge base gets its template."),
+    'biztype_panel': ("🏷 Biznes sohasi: {current}\n\nSohani tanlang: bot shu soha so'zlari bilan javob beradi va bo'sh bilim bazasiga shu soha shablonini qo'yadi.", "🏷 Сфера: {current}\n\nВыберите сферу: бот будет отвечать словами этой сферы.", "🏷 Business type: {current}\n\nChoose a type: the bot answers in its words; an empty knowledge base gets its template."),
     'profile_none': ("tanlanmagan", "не выбрано", "not chosen"),
     'profile_set': ("✅ Soha: {title}. Bot endi shu soha bo'yicha javob beradi.", "✅ Сфера: {title}. Бот теперь отвечает в этой сфере.", "✅ Type: {title}. The bot now answers for this type of business."),
     'profile_unknown': ("Bunday soha yo'q.", "Такой сферы нет.", "There is no such type."),

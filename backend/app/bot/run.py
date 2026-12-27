@@ -21,6 +21,7 @@ from aiogram.types import BotCommand, MenuButtonCommands
 from app.bot.assistant import Assistant
 from app.bot.store import AssistantStore
 from app.bot.handlers import groups, router, send
+from app.bot.ui import INFO_LIMITS
 from app.config import Settings, load_dotenv
 from app.db import Database
 from app.container import build_services
@@ -124,9 +125,17 @@ async def main() -> None:
 
             return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
 
+        def info_limit(uid: int) -> int:
+            async def look_up() -> int:
+                user = await services.users.get_by_telegram_id(uid)
+                return INFO_LIMITS[await services.usage.plan_for(user.id) if user else "free"]
+
+            return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
+
         start_miniapp(MiniApi(store, prices, runner=on_loop,
                               sender=assistant.send_draft, deliver=deliver, replier=assistant.answer_question,
-                              premium=premium, banned=banned, local_now=assistant.local_now),
+                              premium=premium, banned=banned, local_now=assistant.local_now,
+                              info_limit=info_limit),
                       settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))

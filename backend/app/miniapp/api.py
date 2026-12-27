@@ -72,7 +72,8 @@ class MiniApi:
                  replier: Callable[[int, str, str], tuple[str, object]] | None = None,
                  premium: Callable[[int], bool] | None = None,
                  banned: Callable[[int], bool] | None = None,
-                 local_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
+                 local_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 info_limit: Callable[[int], int] | None = None):
         self.store = store
         self.defaults = prices  # the bot's price defaults, used until the owner sets their own
         self.now = now
@@ -85,7 +86,9 @@ class MiniApi:
         self._premium = premium  # premium(uid) and banned(uid) are asked from the request's own thread
         self._banned = banned
         self._local_now = local_now  # the bot's clock: the per-day counters are keyed by its local date
+        self._info_limit = info_limit  # info_limit(uid): the plan's knowledge size, asked like premium(uid)
         self._is_premium = False
+        self._limit = MAX_INFO
         self._lock = threading.Lock()
         self._routes = [
             ("GET", r"^/api/me$", self._me),
@@ -131,8 +134,11 @@ class MiniApi:
             return 403, {"error": "Hisobingiz bloklangan"}
         premium = bool(self._premium and path.startswith("/api/quick") and self._premium(uid))
 
+        limited = self._info_limit and path.startswith(("/api/kb", "/api/gaps", "/api/questions"))
+        limit = self._info_limit(uid) if limited else MAX_INFO
+
         def run() -> tuple[int, dict]:
-            self._is_premium = premium
+            self._is_premium, self._limit = premium, limit
             return self._dispatch(method, path, body, uid)
 
         return self._runner(run)
@@ -216,10 +222,10 @@ class MiniApi:
         return self._saved({"ok": True})
 
     def _kb_get(self, uid: int, body: dict) -> dict:
-        return {"info": self.store.owner(uid).info}
+        return {"info": self.store.owner(uid).info, "limit": self._limit}
 
     def _digest(self, uid: int, body: dict) -> dict:
-        return digest_numbers(self.store.owner(uid), datetime.now(timezone.utc))
+        return digest_numbers(self.store.owner(uid), self._local_now())
 
     def _templates(self, uid: int, body: dict) -> dict:
         owner = self.store.owner(uid)
@@ -239,7 +245,7 @@ class MiniApi:
     def _learn(self, owner, question: str, answer: str) -> bool:
         """Append a question and answer to the knowledge base; False when it does not fit."""
         entry = f"Savol: {question}\nJavob: {answer}"
-        if len(owner.info) + len(entry) + 2 > MAX_INFO:
+        if len(owner.info) + len(entry) + 2 > self._limit:
             return False
         owner.info = f"{owner.info.rstrip()}\n\n{entry}" if owner.info else entry
         owner.gap_counts.pop(gap_key(question), None)  # answered, so it stops showing up
@@ -270,7 +276,9 @@ class MiniApi:
         return self._saved({"ok": True, "learned": learned})
 
     def _kb_set(self, uid: int, body: dict) -> dict:
-        self.store.owner(uid).info = _text(body, "info", MAX_INFO)
+        owner = self.store.owner(uid)
+        # text saved on a bigger plan may still be shortened after that plan ends
+        owner.info = _text(body, "info", max(self._limit, len(owner.info)))
         return self._saved({"ok": True})
 
     def _week(self, owner) -> list[dict]:

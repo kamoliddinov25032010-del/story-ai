@@ -31,6 +31,7 @@ log = logging.getLogger("storyai.miniapp")
 def make_handler(api: MiniApi, bot_token: str) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "StoryAIMiniApp"
+        timeout = 30  # a client that stops sending must not hold a thread forever
 
         def log_message(self, fmt: str, *args) -> None:  # keep the bot log quiet
             log.debug(fmt, *args)

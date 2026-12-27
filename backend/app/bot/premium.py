@@ -194,7 +194,7 @@ class PremiumFeatures:
         cutoff = self._clock() - IDLE_PRUNE_SECONDS
         for key, seen in list(self._seen.items()):
             if seen < cutoff and self._paused.get(key, 0) <= self._clock():
-                for table in (self._seen, self._history, self._latest, self._paused, self._customer_hits):
+                for table in (self._seen, self._latest, self._paused, self._customer_hits):
                     table.pop(key, None)
         today = f"{now:%Y-%m-%d}"
         self._notified = {mark for mark in self._notified if mark[1].endswith(today)}

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import timezone
 
 from app.bot.guide import GUIDE
 from app.bot.more import BROADCAST_MAX
@@ -79,6 +79,9 @@ class ButtonUI:
 
         lang, tg = user.language_code, user.telegram_id
         kind, data = self._pending.pop(tg)
+        if kind in ("photo_work", "photo_off"):  # words instead of the photo: keep waiting for it
+            self._pending[tg] = (kind, data)
+            return [Out(tg, t(lang, "send_photo"), buttons=[[(t(lang, "b_cancel"), "x:")]])]
         if kind == "edit_draft":  # the owner rewrote a draft before sending it
             draft = self.store.drafts.get(data)
             if draft is None or draft.owner_id != tg:
@@ -187,7 +190,8 @@ class ButtonUI:
         if prefix == "aiq":  # AI draft for a repeated question the knowledge base cannot answer
             return await self.gap_ai_draft(tg, lang, value)
         if prefix == "aiok":
-            return self.gap_ai_accept(tg, lang, value)
+            limit = INFO_LIMITS[await self.services.usage.plan_for(user.id)]
+            return self.gap_ai_accept(tg, lang, value, limit)
         if prefix == "aino":
             return self.gap_ai_reject(tg, lang, value)
         if prefix == "tpl":  # ready-made knowledge template, available to every owner
