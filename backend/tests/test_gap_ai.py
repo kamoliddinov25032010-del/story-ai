@@ -77,3 +77,21 @@ def test_expired_question_is_handled(tmp_path):
 
 def _user():
     return SimpleNamespace(telegram_id=OWNER, language_code="uz", id=OWNER)
+
+
+def test_draft_counts_against_the_daily_limit(tmp_path):
+    async def go():
+        bot, user = await setup(tmp_path, [])
+        ai = bot.services.ai = FakeAI()
+        _, h = _owner_with_gap(bot)
+
+        async def used():
+            return (await bot.services.usage.snapshot(user.id))["features"]["reply"]["used"]
+
+        await bot.gap_ai_draft(OWNER, "uz", h)
+        assert await used() == 1
+        while await used() < 30:
+            await bot.services.usage.consume(user.id, "reply")
+        outs = await bot.gap_ai_draft(OWNER, "uz", h)
+        assert len(ai.calls) == 1 and not outs[0].buttons  # no AI call past the limit
+    asyncio.run(go())

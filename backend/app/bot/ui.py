@@ -97,7 +97,7 @@ class ButtonUI:
             status, message = self.answer_question(tg, data, text)
             if status != "ok":
                 return [Out(tg, t(lang, status))]
-            return [message, Out(tg, t(lang, "answer_sent"), menu=lang)]
+            return [message, Out(tg, t(lang, "answer_sent"), menu=lang, confirm=True)]
         if kind == "admin_id":
             return await self.admin_card(tg, lang, text)
         if kind in ("broadcast", "message"):

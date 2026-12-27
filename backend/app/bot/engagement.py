@@ -8,10 +8,14 @@ follow-ups are only suggested to the owner, who copies or edits them.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 
 from app.bot.store import Owner, answers_by_day
+from app.errors import QuotaExceeded
+
+log = logging.getLogger("storyai.engagement")
 
 USERS_PAGE = 15  # admin user list page size
 MINUTES_PER_ANSWER = 2  # rough time an owner saves for each reply the bot sent
@@ -290,6 +294,7 @@ class EngagementFeatures:
     async def gap_ai_draft(self, tg: int, lang: str, digest: str) -> list:
         """The AI drafts an answer from the knowledge base. It is only a suggestion: the owner approves it."""
         from app.bot.assistant import Out
+        from app.bot.texts import t
 
         s, owner = _s(lang), self.store.owner(tg)
         question = next((q for q in owner.gap_counts if gap_hash(q) == digest), None)
@@ -297,11 +302,21 @@ class EngagementFeatures:
             return [Out(tg, s["gap_ai_expired"])]
         if not owner.info.strip():
             return [Out(tg, s["gap_ai_none"])]
+        from app.bot import profiles
+
+        user = await self.services.users.get_by_telegram_id(tg)
+        if user is None:
+            return [Out(tg, s["gap_ai_expired"])]
         try:
-            from app.bot import profiles
+            await self.services.usage.consume(user.id, "reply")  # an AI call like any other
+        except QuotaExceeded:
+            return [Out(tg, t(lang, "quota"))]
+        try:
             result = (await self.services.ai.generate_reply(owner.info, [], question, "normal",
                                                             kind=profiles.kind_of(owner))).data
         except Exception:
+            await self.services.usage.refund(user.id, "reply")
+            log.exception("gap draft failed owner=%s", tg)
             return [Out(tg, s["gap_ai_none"])]
         if not result.can_answer or not result.reply.strip():
             return [Out(tg, s["gap_ai_none"])]

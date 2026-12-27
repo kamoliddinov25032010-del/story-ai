@@ -97,16 +97,10 @@ async def main() -> None:
             return done.result(timeout=60)
 
         async def deliver_one(out) -> None:
-            try:
+            try:  # send() itself warns the owner: the Mini App already said "sent"
                 await send(bot, [out], assistant)
             except Exception:
                 log.exception("sending an approved draft failed")
-                if out.actor:  # the Mini App already said "sent": tell the owner it did not arrive
-                    try:
-                        await bot.send_message(
-                            out.actor, f"⚠️ Javob mijozga yetib bormadi. Uni qo'lda yuboring:\n\n{out.text}"[:4000])
-                    except Exception:
-                        log.exception("could not warn the owner about a failed send")
 
         def deliver(out) -> None:
             loop.create_task(deliver_one(out))  # runs on the loop: the sender is called there

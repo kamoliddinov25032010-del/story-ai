@@ -275,6 +275,9 @@ ROWS.update({
 })
 
 ROWS.update({
+    "send_failed": ("⚠️ Javob mijozga yetib bormadi. Uni qo'lda yuboring:\n\n{text}",
+                    "⚠️ Ответ не дошёл до клиента. Отправьте его вручную:\n\n{text}",
+                    "⚠️ The reply did not reach the customer. Send it yourself:\n\n{text}"),
     "b_group_profile": ("🏷 Guruh sohasi", "🏷 Сфера группы", "🏷 Group business type"),
     "b_profile_inherit": ("↩️ Egasining sohasi", "↩️ Сфера владельца", "↩️ Owner's business type"),
     "group_profile_ask": ("🏷 Bu guruh qaysi soha? Bot shu soha so'zlari bilan javob beradi.", "🏷 Какая это сфера? Бот будет отвечать словами этой сферы.", "🏷 What business is this group? The bot answers in its words."),

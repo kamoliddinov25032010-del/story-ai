@@ -69,6 +69,7 @@ class Out:
     mod: tuple = ()  # group action: ("delete", id) | ("mute", user, minutes) | ("pin", id) | ("edit", id) | ("post",)
     actor: int = 0  # the group owner the action is done for
     video: str = ""  # path of a video file sent before `text` (the intro on /start)
+    confirm: bool = False  # "sent" notice: dropped when the send before it failed
 
 
 class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures,
@@ -363,7 +364,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 return [Out(tg, t(lang, "not_connected"))]
             self._remember((tg, draft.chat_id), "owner", draft.text)
             self.count_answer(owner)
-            return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"))]
+            return [Out(draft.chat_id, draft.text, connection_id=draft.connection_id), Out(tg, t(lang, "draft_sent"), confirm=True)]
         if prefix == "qz":
             return self._flag_admin(self.quiz_answer(user, value))
         if prefix == "faq" and value in FAQ_TOPICS:

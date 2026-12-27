@@ -168,8 +168,27 @@ def _featured(out: Out, assistant: Assistant | None) -> tuple:
     return profiles.featured(owner.profile) if owner else ()
 
 
+async def _warn_undelivered(bot: Bot, out: Out, assistant: Assistant | None) -> None:
+    """A message for a customer did not arrive: give the owner the text, so it can be sent by hand."""
+    owner_id, lang = out.actor, "uz"
+    try:
+        if assistant is not None:
+            if not owner_id:
+                owner = assistant.store.by_connection(out.connection_id)
+                owner_id = owner.telegram_id if owner else 0
+            user = await assistant.services.users.get_by_telegram_id(owner_id)
+            lang = user.language_code if user else lang
+        if owner_id:
+            await bot.send_message(owner_id, t(lang, "send_failed", text=out.text)[:4000])
+    except Exception:
+        log.exception("could not warn owner=%s about a failed send", owner_id)
+
+
 async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) -> None:
+    undelivered = False
     for out in outs:
+        if out.confirm and undelivered:  # never say "sent" after a failed send
+            continue
         if out.mod and out.mod[0] == "refund":
             await _refund(bot, out, assistant)
             continue
@@ -195,10 +214,19 @@ async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) ->
             await bot.send_document(out.chat_id, BufferedInputFile(content, filename=name), caption=out.text)
             continue
         # plain text on purpose: customer and AI content is never interpreted as markup
-        await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out, _featured(out, assistant)),
-                               business_connection_id=out.connection_id or None,
-                               reply_parameters=ReplyParameters(message_id=out.reply_to, allow_sending_without_reply=True)
-                               if out.reply_to else None)
+        try:
+            await bot.send_message(out.chat_id, out.text[:4000], reply_markup=_markup(out, _featured(out, assistant)),
+                                   business_connection_id=out.connection_id or None,
+                                   reply_parameters=ReplyParameters(message_id=out.reply_to,
+                                                                    allow_sending_without_reply=True)
+                                   if out.reply_to else None)
+        except Exception:
+            # a customer message: sent for the owner, or the owner's own answer into a group
+            if not (out.connection_id or (out.actor and out.actor != out.chat_id)):
+                raise
+            log.exception("a message to a customer was not delivered")
+            undelivered = True
+            await _warn_undelivered(bot, out, assistant)
 
 
 def _can_reply(connection: BusinessConnection) -> bool:
@@ -242,7 +270,7 @@ async def on_business_message(message: Message, bot: Bot, assistant: Assistant):
         by_bot=message.sender_business_bot is not None, delay=assistant.settings.reply_delay_seconds,
         kind=message.content_type)
     assistant.flush()  # drafts, questions and history are written now, not on the throttled schedule
-    await send(bot, outs)
+    await send(bot, outs, assistant)
 
 
 @router.pre_checkout_query()
