@@ -366,6 +366,67 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 
 🔒 Privacy: the information you enter and customer messages are sent to the AI service you use to write replies. The bot keeps data in one file. The administrator sees only IDs, plans and your feedback."""),
     },
+    "agent": {
+        "uz": ("🪄 AI ga buyruq", """Bosh menyudagi tugma. Nima kerakligini oddiy so'z bilan yozasiz, bot o'zi bajaradi.
+
+Misollar:
+• Guruhim haqida hisobot ber
+• Chatlar haqida hisobot
+• Guruhdagi oxirgi 50 ta xabarni o'chir
+• Ish vaqtini 09:00-18:00 qil
+• Ma'lumotga qo'sh: narx 500 000 so'm
+
+O'chirish, e'lon qilish va yuborishdan oldin bot tasdiq so'raydi. Tarif cheklovlari saqlanadi.
+Kunlik limit: Bepul 10, Start 40, Pro 100, Business 300 ta buyruq.
+Guruhni tozalash: bot faqat o'zi ko'rgan, 48 soatdan yangi xabarlarni o'chiradi va guruhda admin bo'lishi kerak."""),
+        "ru": ("🪄 Команда для ИИ", """Кнопка в главном меню. Напишите обычными словами, что нужно, и бот сделает это.
+
+Примеры:
+• Отчёт по моей группе
+• Отчёт по чатам
+• Удали последние 50 сообщений в группе
+• Часы работы 09:00-18:00
+• Добавь в информацию: цена 500 000
+
+Перед удалением, публикацией и отправкой бот спрашивает подтверждение. Ограничения тарифа действуют.
+Лимит в день: Free 10, Start 40, Pro 100, Business 300 команд.
+Очистка группы: бот удаляет только увиденные им сообщения моложе 48 часов и должен быть админом."""),
+        "en": ("🪄 AI command", """A button on the main menu. Say what you need in plain words and the bot does it.
+
+Examples:
+• Report on my group
+• Report on my chats
+• Delete the last 50 messages in the group
+• Set work hours 09:00-18:00
+• Add to the information: the price is 500 000
+
+The bot asks before deleting, publishing or sending. Plan limits still apply.
+Daily limit: Free 10, Start 40, Pro 100, Business 300 commands.
+Group cleaning: only messages the bot has seen, younger than 48 hours; the bot must be an admin."""),
+    },
+    "news": {
+        "uz": ("📰 Yangiliklar va 📱 Mini App", """📰 Yangiliklar — bosh menyudagi tugma: so'nggi 5 ta e'lon va video.
+
+📱 Mini App ichida:
+• AI ga buyruq — buyruq yozasiz, javob botdagi chatga keladi.
+• Yangiliklar — e'lonlarni o'qish, video va fayllarni chatga yuborish.
+• Qo'llanma — shu bo'limlar.
+• Savol ovchisi — otishma o'yin. Barmoqni suring, o'q o'zi otiladi. «AI» uch tomonga otadi, 🛡 qalqon, 💥 hammasiga javob. Har 3-bosqichda «Katta buyurtma» keladi."""),
+        "ru": ("📰 Новости и 📱 Mini App", """📰 Новости — кнопка в главном меню: последние 5 объявлений и видео.
+
+📱 В Mini App:
+• Команда для ИИ — пишете команду, ответ приходит в чат с ботом.
+• Новости — читать объявления, получать видео и файлы в чат.
+• Инструкция — эти разделы.
+• Охотник за вопросами — стрелялка. Ведите пальцем, выстрелы идут сами. «AI» стреляет в три стороны, 🛡 щит, 💥 ответ всем. Каждый 3-й уровень — «Большой заказ»."""),
+        "en": ("📰 News and 📱 Mini App", """📰 News — a main menu button: the latest 5 announcements and videos.
+
+📱 In the Mini App:
+• AI command — type a command, the answer comes to the bot chat.
+• News — read announcements, get videos and files in the chat.
+• Guide — these chapters.
+• Question Hunter — a shooting game. Drag to move, firing is automatic. «AI» shoots three ways, 🛡 shield, 💥 answers everything. A «Big order» arrives every 3rd level."""),
+    },
 }
 
 
@@ -383,6 +444,8 @@ _NEEDS = [
     (("Bot ishlayotganini va bugungi natijani ko'rish", "Проверить работу бота и итоги за день",
       "See whether the bot runs and today's results"), "status"),
     (("Mini App ni ochish", "Открыть Mini App", "Open the Mini App"), "miniapp"),
+    (("So'z bilan buyruq berish", "Управлять ботом словами", "Control the bot in your own words"), "agent"),
+    (("Yangiliklarni ko'rish", "Посмотреть новости", "Read the news"), "news"),
     (("Biznes sohasini tanlash", "Выбрать сферу бизнеса", "Choose the business type"), "biztype"),
     (("Yangi mijozga salom yuborish", "Приветствие новых клиентов", "Greet new customers"), "greet"),
     (("Premium sotib olish", "Купить Премиум", "Buy Premium"), "premium"),

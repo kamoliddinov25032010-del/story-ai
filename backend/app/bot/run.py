@@ -18,8 +18,8 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher
 from aiogram.types import BotCommand, MenuButtonCommands
 
-from app.bot import subscribe
-from app.bot.assistant import Assistant
+from app.bot import news, subscribe
+from app.bot.assistant import Assistant, Out
 from app.bot.store import AssistantStore
 from app.bot.handlers import groups, router, send
 from app.bot.ui import INFO_LIMITS
@@ -107,6 +107,21 @@ async def main() -> None:
         def deliver(out) -> None:
             loop.create_task(deliver_one(out))  # runs on the loop: the sender is called there
 
+        async def run_command(uid: int, text: str) -> None:
+            try:
+                user = await services.users.get_by_telegram_id(uid)
+                if user is None or user.is_banned:
+                    return
+                await send(bot, [Out(uid, f"🪄 {text}")], assistant)
+                outs = await assistant.agent_message(user, text)
+                assistant.save()
+                await send(bot, outs, assistant)
+            except Exception:
+                log.exception("a Mini App command failed")
+
+        def command(uid: int, text: str) -> None:
+            loop.create_task(run_command(uid, text))
+
         def premium(uid: int) -> bool:  # called from the HTTP thread
             async def look_up() -> bool:
                 user = await services.users.get_by_telegram_id(uid)
@@ -135,7 +150,7 @@ async def main() -> None:
         start_miniapp(MiniApi(store, prices, runner=on_loop,
                               sender=assistant.send_draft, deliver=deliver, replier=assistant.answer_question,
                               premium=premium, banned=banned, unsubscribed=unsubscribed, local_now=assistant.local_now,
-                              info_limit=info_limit),
+                              info_limit=info_limit, command=command, news=lambda: news.posts(assistant)),
                       settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))

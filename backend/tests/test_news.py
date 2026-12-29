@@ -5,6 +5,7 @@ from types import SimpleNamespace as NS
 from app.bot import news
 from app.bot.store import AssistantStore
 from app.bot.texts import MENU
+from app.miniapp.api import MiniApi
 from tests.test_subscribe import ADMIN, OWNER, start
 
 
@@ -46,3 +47,23 @@ def test_text_news_and_resend_needs_a_yes(tmp_path):
         assert (await bot.on_button(admin, f"a:news_go:{post}"))[0].broadcast
 
     asyncio.run(go())
+
+
+def test_mini_app_news_command_guide_and_scores():
+    sent, commands = [], []
+    post = {"id": "p1", "kind": "video", "text": "salom", "file_id": "secret", "entities": [], "at": "2026-12-29"}
+    store = AssistantStore()
+    api = MiniApi(store, {}, deliver=sent.append, news=lambda: [post],
+                  command=lambda uid, text: commands.append((uid, text)))
+    status, data = api.handle("GET", "/api/news", {}, 5)
+    assert status == 200 and "secret" not in str(data)
+    assert api.handle("POST", "/api/news/p1/send", {}, 5)[0] == 200 and sent[0].chat_id == 5
+    assert api.handle("POST", "/api/agent", {"text": " "}, 5)[0] == 400
+    assert api.handle("POST", "/api/agent", {"text": "hisobot"}, 5)[0] == 200 and commands == [(5, "hisobot")]
+    assert len(api.handle("GET", "/api/guide", {}, 5)[1]["chapters"]) >= 10
+    for bad in (-1, 10**9, "5", 1.5, True):
+        assert api.handle("POST", "/api/game/score", {"score": bad}, 5)[0] == 400
+    api.handle("POST", "/api/game/score", {"score": 300}, 5)
+    api.handle("POST", "/api/game/score", {"score": 500}, 6)
+    result = api.handle("POST", "/api/game/score", {"score": 100}, 5)[1]
+    assert (result["best"], result["rank"], result["players"]) == (300, 2, 2)

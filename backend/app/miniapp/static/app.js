@@ -174,6 +174,10 @@
             : [1, 3, 8].map((h) => `<button class="pill" type="button" data-act="pause" data-hours="${h}">${h} soat</button>`).join(" ")}</span>
         </div>
       </section>
+      <div class="tiles">
+        ${[["ai", "🪄", "AI ga buyruq"], ["news", "📰", "Yangiliklar"], ["game", "🎯", "O'yin"]].map(([to, mark, name]) => (
+          `<button type="button" data-act="go" data-go="${to}"><span>${mark}</span>${name}</button>`)).join("")}
+      </div>
       <div class="figures">
         <div class="figure"><b data-count="${home.week}">${home.week}</b><span>javob, 7 kunda</span></div>
         <div class="figure"><b data-count="${home.total}">${home.total}</b><span>javob jami</span></div>
@@ -385,6 +389,10 @@
 
   // ------------------------------------------------------------ "more" and its screens
   const MORE = [
+    ["ai", "AI ga buyruq", "Nima kerakligini yozing, bot o'zi bajaradi", "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"],
+    ["news", "Yangiliklar", "So'nggi e'lon va videolar", "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"],
+    ["game", "Savol ovchisi", "Otishma o'yin: savollarga javob oting", "M12 3l7 17-7-4-7 4z"],
+    ["guide", "Qo'llanma", "Barcha funksiyalar qanday ishlaydi", "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1z"],
     ["stats", "Statistika", "Javoblar va haftalik xulosa", ICONS.stats],
     ["schedule", "Ish vaqti", "Bot qachon javob berishini belgilang", ICONS.clock],
     ["groups", "Guruhlar", "Moderatsiya, AI javobi va tungi rejim", ICONS.groups],
@@ -496,12 +504,80 @@
       <p class="hint">Sotib olish uchun botga o'ting va Tariflar tugmasini bosing.</p>`;
   }
 
+  // ------------------------------------------------------------ news, AI commands, guide, game
+  const KIND_LABELS = { video: "🎬 Video", photo: "🖼 Rasm", animation: "🎞 GIF", document: "📎 Fayl", audio: "🎵 Audio", voice: "🎤 Ovozli xabar", video_note: "⭕ Video xabar" };
+
+  async function renderNews() {
+    const { items } = await api("GET", "/news");
+    if (!items.length) return empty("Yangilik yo'q", "Yangi e'lonlar shu yerda ko'rinadi.");
+    return items.map((p) => `
+      <article class="card">
+        <div class="row" style="margin-top:0"><span class="chip">${esc(KIND_LABELS[p.kind] || "📝 Xabar")}</span><span class="hint">${esc(p.at.slice(0, 10))}</span></div>
+        ${p.text ? `<p class="post-text">${esc(p.text)}</p>` : ""}
+        ${p.kind === "text" ? "" : `<div class="row end"><button class="btn primary" type="button" data-act="news-send" data-id="${esc(p.id)}">Botga yuborib ko'rish</button></div>`}
+      </article>`).join("");
+  }
+
+  const EXAMPLES = ["Guruhim haqida hisobot ber", "Chatlar haqida hisobot", "Javob kutayotganlarni ko'rsat", "Ish vaqtini 09:00-18:00 qil", "Botni 1 soatga to'xtat"];
+
+  async function renderAi() {
+    return `
+      <section class="card">
+        <h2>AI ga buyruq</h2>
+        <p class="hint">Oddiy so'z bilan yozing. Natija va tasdiqlash tugmalari botdagi chatga keladi.</p>
+        <form data-form="agent">
+          <div class="scroller">${EXAMPLES.map((x) => `<button class="pill" type="button" data-act="insert" data-text="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+          <textarea name="text" rows="3" maxlength="2000" placeholder="Masalan: guruhda havolalarni taqiqla" aria-label="Buyruq" required></textarea>
+          <div class="row end"><button class="btn primary" type="submit">Bajarish</button></div>
+        </form>
+      </section>
+      ${tg && tg.close ? '<button class="btn wide" type="button" data-act="to-chat">Botga o\'tish</button>' : ""}`;
+  }
+
+  async function renderGuide() {
+    const { chapters } = await api("GET", "/guide");
+    return chapters.map((c) => `<details class="card guide"><summary>${esc(c.title)}</summary><p>${esc(c.body)}</p></details>`).join("");
+  }
+
+  async function renderGame() {
+    const data = await api("GET", "/game");
+    return `
+      <section class="hero">
+        <h2>Savol ovchisi</h2>
+        <p>Mijoz savollari yog'ilyapti. Javob otib, hammasiga ulguring!</p>
+        <button class="btn" type="button" data-act="play" data-best="${esc(data.best)}">▶ O'ynash</button>
+      </section>
+      <div class="figures">
+        <div class="figure"><b>${esc(data.best)}</b><span>rekordingiz</span></div>
+        <div class="figure"><b>${data.rank || "—"}</b><span>o'rningiz</span></div>
+        <div class="figure"><b>${esc(data.players)}</b><span>o'yinchi</span></div>
+      </div>
+      ${data.top.length ? `<div class="list">${data.top.map((row, i) => `
+        <div class="item"><span class="avatar">${i + 1}</span><span class="item-main"><span class="who">${esc(row.score)} ball</span><small>${row.mine ? "Siz" : "O'yinchi"}</small></span></div>`).join("")}</div>` : ""}`;
+  }
+
+  function play(best) {
+    closeSheet();
+    try { tg?.disableVerticalSwipes?.(); } catch (_) { /* eski Telegram versiyalari */ }
+    if (tg && tg.BackButton) tg.BackButton.show();
+    window.StoryGame.open({
+      best,
+      haptic,
+      onEnd: (score) => api("POST", "/game/score", { score }),
+      onClose: () => {
+        try { tg?.enableVerticalSwipes?.(); } catch (_) { /* eski Telegram versiyalari */ }
+        show(current, true);
+      },
+    });
+  }
+
   // ------------------------------------------------------------ navigation
   const screens = {
     home: [renderHome, "Bugun"], inbox: [renderInbox, "Xabarlar"], customers: [renderCustomers, "Mijozlar"],
     kb: [renderKb, "Bilim bazasi"], more: [renderMore, "Yana"], stats: [renderStats, "Statistika"],
     schedule: [renderSchedule, "Ish vaqti"], groups: [renderGroups, "Guruhlar"], post: [renderPost, "Kunlik post"],
-    tariffs: [renderTariffs, "Tariflar"],
+    tariffs: [renderTariffs, "Tariflar"], news: [renderNews, "Yangiliklar"], ai: [renderAi, "AI ga buyruq"],
+    guide: [renderGuide, "Qo'llanma"], game: [renderGame, "Savol ovchisi"],
   };
   const order = [...tabs.querySelectorAll("button")].map((b) => b.dataset.tab);
   const isSub = (name) => !order.includes(name);
@@ -603,6 +679,8 @@
 
   const LOCAL = {
     retry: () => show(current),
+    play: (el) => play(Number(el.dataset.best) || 0),
+    "to-chat": () => tg.close(),
     go: (el) => { closeSheet(); show(el.dataset.go); },
     close: closeSheet,
     bar: (el) => toast(el.dataset.text),
@@ -631,6 +709,10 @@
   };
 
   const REMOTE = {
+    async "news-send"(el) {
+      await api("POST", `/news/${el.dataset.id}/send`, {});
+      toast("Botdagi chatga yuborildi");
+    },
     // Tasdiqlangan javoblarni ketma-ket yuboradi: har biri alohida xabar, biri xato bersa qolganlari davom etadi
     "send-all": async (el) => {
       const ids = (el.dataset.ids || "").split(",").filter(Boolean);
@@ -737,6 +819,7 @@
   }
 
   const SUBMIT = {
+    async agent(form, fd) { await api("POST", "/agent", { text: String(fd.get("text")).trim() }); },
     async reply(form, fd) {
       const text = String(fd.get("text")).trim();
       const result = await api("POST", `/questions/${form.dataset.id}/reply`, { text, learn: fd.has("learn") });
@@ -774,7 +857,7 @@
     try {
       await SUBMIT[kind](form, new FormData(form));
       forget(`${kind}:${form.dataset.id || ""}:`);
-      if (kind !== "reply") toast("Saqlandi");
+      if (kind !== "reply") toast(kind === "agent" ? "Yuborildi. Javob botdagi chatga keladi" : "Saqlandi");
       await refresh();
     } catch (err) {
       toast(err.message, false);
@@ -829,7 +912,7 @@
     else show(btn.dataset.tab);
   });
 
-  const goBack = () => (openChat ? closeSheet() : show("more"));
+  const goBack = () => (window.StoryGame.isOpen() ? window.StoryGame.close() : openChat ? closeSheet() : show("more"));
   $("back").addEventListener("click", goBack);
   if (tg && tg.BackButton) tg.BackButton.onClick(goBack);
   backdrop.addEventListener("click", closeSheet);
@@ -882,7 +965,7 @@
 
   // Yangi xabarlarni 20 soniyada bir tekshiradi; yozayotganingizda ekranga tegmaydi
   setInterval(async () => {
-    if (!initData || document.hidden) return;
+    if (!initData || document.hidden || window.StoryGame.isOpen()) return;
     try {
       const data = await api("GET", "/inbox");
       const ids = [...data.drafts, ...data.questions].map((x) => x.id);

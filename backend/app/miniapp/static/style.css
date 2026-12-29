@@ -307,3 +307,28 @@ h1 { background: var(--grad); -webkit-background-clip: text; background-clip: te
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- news, commands, guide */
+.post-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
+.guide summary { cursor: pointer; font-weight: 650; }
+.guide p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px; font-size: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 8px 24px -18px var(--glow); font-size: 12px; font-weight: 600; }
+
+/* ---------------------------------------------------------------- game */
+.game { position: fixed; inset: 0; z-index: 50; background: #0f0c22; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+.game canvas { display: block; width: 100%; height: 100%; }
+.game-hud { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; right: 10px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.game-btn { pointer-events: auto; width: 38px; height: 38px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .12); color: #fff; }
+.game-score { flex: 1; line-height: 1.1; }
+.game-score b { display: block; font-size: 22px; }
+.game-score small { opacity: .7; }
+.game-lives { color: #fb7185; font-size: 18px; letter-spacing: 2px; }
+.game-panel { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(10, 8, 26, .65); }
+.game-card { width: min(340px, 100%); padding: 22px; border-radius: 24px 24px 24px 6px; background: #1a1636; border: 1px solid #2f2958; text-align: center; box-shadow: 0 20px 50px -20px rgba(150, 130, 255, .5); }
+.game-card h2 { font-size: 24px; margin-bottom: 8px; }
+.game-card p { margin: 6px 0; font-size: 14px; }
+.game-card ul { text-align: left; padding-left: 18px; margin: 10px 0; font-size: 13px; color: #c9c4ee; }
+.game-card .btn { margin-top: 12px; background: linear-gradient(135deg, #7c3aed, #4f46e5 50%, #2563eb); color: #fff; }
+.game-card .hint { color: #a39ec8; }
+.game-final { font-size: 44px !important; font-weight: 800; }

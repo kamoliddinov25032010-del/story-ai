@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from app.bot import profiles
+from app.bot.guide import GUIDE
 from app.bot.engagement import TEMPLATES, digest_numbers, gap_key, repeated_questions
 from app.bot.premium import ANSWER_MAX, KEY_MAX, MILESTONES, QUICK_MAX
 from app.bot.store import AssistantStore, answers_by_day, total_answers
@@ -29,6 +30,8 @@ REPLY_WHEN = ("", "inside", "outside")
 SWITCHES = ("swear", "links", "flood", "clean")
 PAUSE_HOURS = (0, 1, 3, 8)
 MUTE_SECONDS = 24 * 3600
+GAME_MAX_SCORE = 1_000_000
+COMMAND_MAX = 2000
 MINUTES_PER_ANSWER = 2  # the same estimate the weekly digest uses
 PLANS = (("start", "Start"), ("plus", "Pro"), ("business", "Business"))
 TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -74,7 +77,9 @@ class MiniApi:
                  banned: Callable[[int], bool] | None = None,
                  unsubscribed: Callable[[int], bool] | None = None,
                  local_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-                 info_limit: Callable[[int], int] | None = None):
+                 info_limit: Callable[[int], int] | None = None,
+                 news: Callable[[], list] | None = None,
+                 command: Callable[[int, str], None] | None = None):
         self.store = store
         self.defaults = prices  # the bot's price defaults, used until the owner sets their own
         self.now = now
@@ -89,6 +94,8 @@ class MiniApi:
         self._unsubscribed = unsubscribed
         self._local_now = local_now  # the bot's clock: the per-day counters are keyed by its local date
         self._info_limit = info_limit  # info_limit(uid): the plan's knowledge size, asked like premium(uid)
+        self._news_posts = news  # the bot's news list (it puts the built-in video in)
+        self._command = command  # command(uid, text): "AI ga buyruq", answered in the bot chat
         self._is_premium = False
         self._limit = MAX_INFO
         self._lock = threading.Lock()
@@ -129,6 +136,12 @@ class MiniApi:
             ("POST", r"^/api/templates/([1-4])$", self._template_apply),
             ("GET", r"^/api/gaps$", self._gaps),
             ("POST", r"^/api/gaps/answer$", self._gap_answer),
+            ("GET", r"^/api/news$", self._news),
+            ("POST", r"^/api/news/(\w+)/send$", self._news_send),
+            ("POST", r"^/api/agent$", self._agent),
+            ("GET", r"^/api/guide$", self._guide),
+            ("GET", r"^/api/game$", self._game),
+            ("POST", r"^/api/game/score$", self._game_score),
         ]
 
     def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
@@ -535,3 +548,52 @@ class MiniApi:
         if self.store.owner(uid).quick.pop(_text(body, "key", KEY_MAX, required=True).casefold(), None) is None:
             raise ApiError(404, "Topilmadi")
         return self._saved({"ok": True})
+
+    # ------------------------------------------------------------ news, AI commands, guide, game
+    def _posts(self) -> list:
+        return self._news_posts() if self._news_posts else self.store.growth.get("news", [])
+
+    def _news(self, uid: int, body: dict) -> dict:
+        # Telegram file ids stay on the server
+        return {"items": [{"id": p["id"], "kind": p["kind"], "text": p["text"], "at": p["at"]}
+                          for p in reversed(self._posts())]}
+
+    def _news_send(self, uid: int, body: dict, post_id: str) -> dict:
+        if self._deliver is None:
+            raise ApiError(503, "Yuborish hozir o'chiq")
+        post = next((p for p in self._posts() if p["id"] == post_id), None)
+        if post is None:
+            raise ApiError(404, "Yangilik topilmadi")
+        from app.bot.assistant import Out
+
+        self._deliver(Out(uid, post["text"], post=post))  # only ever to the person who asked
+        return {"ok": True}
+
+    def _agent(self, uid: int, body: dict) -> dict:
+        if self._command is None:
+            raise ApiError(503, "AI buyruq hozir o'chiq")
+        self._command(uid, _text(body, "text", COMMAND_MAX, required=True))
+        return {"ok": True}
+
+    def _guide(self, uid: int, body: dict) -> dict:
+        # the Mini App is in Uzbek
+        return {"chapters": [{"title": chapter["uz"][0], "body": chapter["uz"][1]} for chapter in GUIDE.values()]}
+
+    def _game(self, uid: int, body: dict) -> dict:
+        scores = self.store.growth.get("game", {})
+        mine = scores.get(str(uid), 0)
+        ranked = sorted(scores.items(), key=lambda pair: -pair[1])
+        return {"best": mine, "players": len(scores),
+                "rank": 1 + sum(1 for value in scores.values() if value > mine) if mine else 0,
+                # no names: players do not learn who else uses the bot
+                "top": [{"score": value, "mine": key == str(uid)} for key, value in ranked[:5]]}
+
+    def _game_score(self, uid: int, body: dict) -> dict:
+        score = body.get("score")
+        # sent by the player's own phone, so it can be faked: it is only for fun and unlocks nothing
+        if type(score) is not int or not 0 <= score <= GAME_MAX_SCORE:
+            raise ApiError(400, "Noto'g'ri natija")
+        if score > self.store.growth.get("game", {}).get(str(uid), 0):
+            self.store.growth.setdefault("game", {})[str(uid)] = score
+            self.store.save()
+        return self._game(uid, body)
