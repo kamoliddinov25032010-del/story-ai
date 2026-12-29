@@ -117,6 +117,15 @@ async def _moderate(bot: Bot, out: Out, assistant: Assistant | None) -> None:
             raise PermissionError("owner is not a group admin")
         if kind == "delete":
             await bot.delete_message(out.chat_id, args[0])
+        elif kind == "purge":
+            ids = args[0]
+            for start in range(0, len(ids), 100):  # Telegram takes 100 per call
+                await bot.delete_messages(out.chat_id, ids[start:start + 100])
+            group = assistant.store.groups.get(out.chat_id) if assistant else None
+            if group:  # forgotten only once Telegram accepted it, so a failed cleaning can be retried
+                gone = set(ids)
+                group.recent = [row for row in group.recent if row[0] not in gone]
+                assistant.save()
         elif kind == "mute":
             await bot.restrict_chat_member(out.chat_id, args[0], ChatPermissions(can_send_messages=False),
                                            until_date=timedelta(minutes=args[1]))
@@ -447,6 +456,9 @@ async def on_group_edit(message: Message, bot: Bot, assistant: Assistant):
 
 @groups.message()
 async def on_group_message(message: Message, bot: Bot, assistant: Assistant):
+    author = message.from_user.id if message.from_user else 0
+    if assistant.note_group_message(message.chat.id, message.message_id, author):
+        assistant.save()
     if message.new_chat_members or message.left_chat_member:
         await _on_service(bot, message, assistant)
         return

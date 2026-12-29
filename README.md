@@ -3,6 +3,7 @@
 Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosida javob beradi. Barcha funksiyalar tugmalarda, buyruq yozish shart emas.
 
 ## Asosiy imkoniyatlar
+- **🪄 AI ga buyruq:** bosh menyudagi tugma. Egasi oddiy so'z bilan yozadi ("guruhim haqida hisobot ber", "chatlar hisoboti", "guruhni tozala"), AI botning funksiyalarini o'zi ishlatadi. O'chirish, e'lon qilish va yuborishdan oldin tasdiq so'raydi. Guruhni tozalash faqat bot ko'rgan, 48 soatdan yangi xabarlarga ishlaydi (bot admin bo'lsin). Limit: bepul kuniga 10 buyruq. Ishlashi uchun `TEXT_PROVIDER_*` sozlangan bo'lishi kerak. Tozalash uchun bot ulangan guruhlardagi xabar va yuboruvchi ID raqamlarini saqlaydi (matnini emas, guruhiga oxirgi 500 ta).
 - **Javob rejimlari:** tasdiqlash (standart), avtomatik, o'chirilgan. Holat ekranidan bir tugma bilan almashadi.
 - **Draft tugmalari:** ✅ Yuborish, ❌ Bekor qilish, ✏️ Tahrirlash (yuborishdan oldin matnni o'zgartirish), 🔇 Bu mijozga 24 soat jim (siz o'zingiz javob berasiz).
 - **Javob kutayotgan savollar:** bot bilmagan savollar ro'yxatda turadi. 📝 Javob yozish tugmasi bilan javobni botdan turib mijozga yuborasiz, 🗑 bilan o'chirasiz.

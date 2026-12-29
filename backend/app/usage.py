@@ -28,11 +28,11 @@ class Limit:
 
 
 DEFAULT_LIMITS: dict[str, dict[str, Limit]] = {
-    "free": {"chat": Limit("day", 5), "reply": Limit("day", 30)},
-    "pro": {"chat": Limit("day", 50), "reply": Limit("day", 500)},
-    "start": {"chat": Limit("day", 20), "reply": Limit("day", 150)},
-    "plus": {"chat": Limit("day", 50), "reply": Limit("day", 500)},
-    "business": {"chat": Limit("day", 150), "reply": Limit("day", 2000)},
+    "free": {"chat": Limit("day", 5), "reply": Limit("day", 30), "agent": Limit("day", 10)},
+    "pro": {"chat": Limit("day", 50), "reply": Limit("day", 500), "agent": Limit("day", 100)},
+    "start": {"chat": Limit("day", 20), "reply": Limit("day", 150), "agent": Limit("day", 40)},
+    "plus": {"chat": Limit("day", 50), "reply": Limit("day", 500), "agent": Limit("day", 100)},
+    "business": {"chat": Limit("day", 150), "reply": Limit("day", 2000), "agent": Limit("day", 300)},
 }
 
 

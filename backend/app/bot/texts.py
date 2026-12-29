@@ -223,6 +223,10 @@ from app.bot.ui_texts import ADMIN_LABEL, MENU_LABELS, PREVIOUS_LABELS, ROWS  # 
 for _i, _lang in enumerate(("uz", "ru", "en")):
     TEXTS[_lang].update({key: row[_i] for key, row in ROWS.items()})
     MENU[_lang] = {action: labels[_i] for action, labels in MENU_LABELS.items()}
+from app.bot.agent_texts import AGENT_TEXTS  # noqa: E402
+
+for _lang, _table in AGENT_TEXTS.items():
+    TEXTS[_lang].update(_table)
 # labels of keyboards sent before this version keep working
 _OLD_LABELS = {"🧰 Qulayliklar": "tools", "🧰 Функции": "tools", "🧰 Tools": "tools", **PREVIOUS_LABELS}
 

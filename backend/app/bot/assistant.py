@@ -13,6 +13,7 @@ from typing import Callable
 
 from app.ai.grounding import reply_problem
 from app.ai.reply_check import clean_reply
+from app.bot.agent import AgentFeatures
 from app.bot.engagement import EngagementFeatures
 from app.bot.fun import FunFeatures
 from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_MAX_CHARS, PAYMENT_LOG_KEEP, SETUP_STEPS
@@ -73,7 +74,7 @@ class Out:
 
 
 class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures, ButtonUI, GroupFeatures, PremiumFeatures,
-                FunFeatures, EngagementFeatures):
+                FunFeatures, EngagementFeatures, AgentFeatures):
     def __init__(self, services: Services, settings: Settings, store: AssistantStore,
                  clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
@@ -99,6 +100,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._waiting_feedback: set[int] = set()
         self._waiting_faq: dict[int, str] = {}
         self.init_fun()
+        self.init_agent()
 
     @property
     def _drafts(self) -> dict[str, Draft]:
@@ -209,6 +211,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 return await self._faq_save(user, owner, self._waiting_faq.pop(tg), text)
             if tg in self._chatting:
                 return await self.chat_message(user, text)
+            if tg in self._agent and tg not in self._waiting_info:
+                return await self.agent_message(user, text)
             if tg not in self._waiting_info:
                 return [Out(tg, t(lang, "use_menu"), menu=lang)]
             limit = INFO_MAX[await self.services.usage.plan_for(user.id)]
@@ -224,6 +228,9 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._waiting_faq.pop(tg, None)
         if action not in ("chat", "reset"):  # /reset keeps the chat open, any other command leaves it
             self._chatting.discard(tg)
+        if action != "agent":
+            self._agent.discard(tg)
+        self._agent_waiting.pop(tg, None)  # moving on withdraws an unanswered "shall I do this?"
         owner.setup_step = -1  # choosing another command leaves the setup wizard
         self._pending.pop(tg, None)
         if action in SECTIONS or action in ("back", "start"):
@@ -250,6 +257,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return [Out(tg, self.digest_text(owner, lang, self.local_now()))]
         if action == "templates":
             return self.template_menu(tg, lang)
+        if action == "agent":
+            return self.agent_start(tg, lang)
         if action == "chat":
             return self.chat_start(tg, lang)
         if action == "exit":
@@ -332,6 +341,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return []
         prefix, _, value = data.partition(":")
         owner = self.store.owner(tg)
+        if prefix == "ag":  # the answer to "shall I do this?" from AI ga buyruq
+            return self._flag_admin(await self.agent_button(user, value))
         handled = await self.ui_button(user, prefix, value)
         if handled is not None:
             return self._flag_admin(handled)

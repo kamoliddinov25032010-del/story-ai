@@ -44,6 +44,7 @@ class Group:
     deleted: int = 0
     profile: str = ""  # business profile of this chat; "" = the owner's profile (see bot/profiles.py)
     muted: int = 0
+    recent: list[list[int]] = field(default_factory=list)  # [message id, unix time, sender]: for cleaning
 
 
 @dataclass

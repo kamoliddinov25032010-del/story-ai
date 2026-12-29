@@ -101,6 +101,10 @@ class AIService:
                 return reply[:CHAT_MAX_CHARS]
         raise ServiceUnavailable("Could not answer right now. Please try again.")
 
+    async def structured(self, system: str, user: str, model: type[T]) -> T:
+        """A JSON answer in the shape of `model` (used by the owner's AI commands and reports)."""
+        return (await self._structured(system, user, model)).data
+
     async def _structured(self, system: str, user: str, model: type[T]) -> Generation[T]:
         if not self._text:
             raise ServiceUnavailable("Text generation is not configured.")
