@@ -14,7 +14,7 @@ from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery,
 
 from app.bot.store import answers_by_day, total_answers
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
-from app.bot import profiles
+from app.bot import profiles, subscribe
 from app.bot.plans import NAMES, SOLD
 from app.bot.texts import ADMIN_LABEL, MENU, t
 from app.bot.ui_texts import SECTIONS, TOP_ACTIONS
@@ -201,6 +201,10 @@ async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) ->
         if out.mod and out.mod[0] == "refund":
             await _refund(bot, out, assistant)
             continue
+        if out.mod and out.mod[0] == "require":
+            if assistant is not None:
+                await send(bot, await subscribe.add_chat(bot, assistant, out.actor, out.mod[1]), assistant)
+            continue
         if out.mod:
             await _moderate(bot, out, assistant)
             continue
@@ -305,11 +309,56 @@ async def on_paid(message: Message, bot: Bot, assistant: Assistant):
     await send(bot, outs)
 
 
+async def _gate(bot: Bot, assistant: Assistant, user, payload: str = "") -> bool:
+    """True (and the join screen is sent) while a required channel or group is not joined."""
+    if user.is_banned:
+        return False  # the usual "banned" answer follows
+    chats = await subscribe.missing(bot, assistant, user.telegram_id)
+    if not chats:
+        return False
+    if payload:
+        assistant._start_payload[user.telegram_id] = payload
+    await send(bot, subscribe.gate_screen(assistant, user.telegram_id, user.language_code, chats))
+    return True
+
+
+def _forwarded_chat(message: Message):
+    """The channel (or anonymous-admin group) a forwarded message came from."""
+    origin = message.forward_origin
+    return (getattr(origin, "chat", None) or getattr(origin, "sender_chat", None)) if origin else None
+
+
+async def _on_admin_forward(bot: Bot, message: Message, assistant: Assistant, user) -> bool:
+    """An admin forwards a post into the bot: add it to the required list, or offer to."""
+    tg = user.telegram_id
+    if tg not in assistant.settings.admin_telegram_ids or not message.forward_origin:
+        return False
+    chat = _forwarded_chat(message)
+    waiting = assistant._pending.get(tg, ("", ""))[0]
+    if waiting == "sub_add":
+        if chat is None:
+            await send(bot, [Out(tg, subscribe.s(user.language_code, "forward_user"))])
+        else:
+            await send(bot, await subscribe.add_chat(bot, assistant, tg, chat.id), assistant)
+        return True
+    owner = assistant.store.owner(tg)
+    busy = waiting or owner.setup_step >= 0 or tg in assistant._waiting_info or tg in assistant._chatting \
+        or tg in assistant._agent or tg in assistant._waiting_feedback or tg in assistant._waiting_photo \
+        or tg in assistant._waiting_faq
+    if chat is None or chat.type != "channel" or busy:
+        return False
+    outs = subscribe.offer(assistant, tg, user.language_code, chat.id, chat.title or "?")
+    await send(bot, outs, assistant)
+    return bool(outs)
+
+
 @router.message(F.photo)
 async def on_photo(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
+    if await _gate(bot, assistant, user) or await _on_admin_forward(bot, message, assistant, user):
+        return
     outs = await assistant.on_photo(user, message.photo[-1].file_id)
     assistant.save()
     await send(bot, outs)
@@ -322,7 +371,7 @@ STATS_TITLES = {"uz": ("So'nggi 7 kun", "Jami javob"), "ru": ("Последни�
 @router.message(F.chat.type == "private", Command("stats"))
 async def on_stats(message: Message, bot: Bot, assistant: Assistant):
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    if user.is_banned:
+    if user.is_banned or await _gate(bot, assistant, user):
         return
     owner = assistant.store.owner(user.telegram_id)
     title, total = STATS_TITLES.get(user.language_code, STATS_TITLES["en"])
@@ -337,7 +386,8 @@ async def on_stats(message: Message, bot: Bot, assistant: Assistant):
 @router.inline_query()
 async def on_inline(query: InlineQuery, assistant: Assistant):
     """@botname keyword in any chat: the owner's ready-made answers, sent as their own message."""
-    rows = assistant.inline_results(query.from_user.id, query.query)
+    rows = [] if await subscribe.missing(query.bot, assistant, query.from_user.id) else \
+        assistant.inline_results(query.from_user.id, query.query)
     results = [InlineQueryResultArticle(
         id=str(index), title=keyword[:60], description=answer[:100],
         input_message_content=InputTextMessageContent(message_text=answer[:4000]))
@@ -354,7 +404,12 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     except Exception:
         pass
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    outs = await assistant.on_text(user, message.text or "")
+    text = message.text or ""
+    parts = text.split(maxsplit=1)
+    payload = parts[1] if len(parts) == 2 and parts[0] == "/start" else ""
+    if await _gate(bot, assistant, user, payload) or await _on_admin_forward(bot, message, assistant, user):
+        return
+    outs = await assistant.on_text(user, text)
     assistant.save()  # after the change, so it is not lost if the bot restarts
     await send(bot, outs, assistant)
 
@@ -381,6 +436,14 @@ async def on_callback(callback: CallbackQuery, bot: Bot, assistant: Assistant):
     await callback.answer()
     user = await assistant.services.users.upsert_from_telegram(_tg_user(callback.from_user))
     prefix, _, plan = (callback.data or "").partition(":")
+    if callback.data == subscribe.CHECK:
+        if not await _gate(bot, assistant, user):
+            payload = assistant._start_payload.pop(user.telegram_id, "")
+            await send(bot, await assistant.on_text(user, f"/start {payload}".strip()), assistant)
+            assistant.save()
+        return
+    if await _gate(bot, assistant, user):
+        return
     if prefix == "buy" and plan in SOLD and not user.is_banned:
         if not await assistant.can_take(user, plan):
             await send(bot, [Out(user.telegram_id, t(user.language_code, "higher_active"))])
@@ -413,6 +476,12 @@ async def on_membership(event: ChatMemberUpdated, bot: Bot, assistant: Assistant
     if event.old_chat_member.status not in ("left", "kicked") or event.from_user.is_bot:
         return  # a change of rights, not a new addition
     user = await assistant.services.users.upsert_from_telegram(_tg_user(event.from_user))
+    if user.telegram_id in assistant.settings.admin_telegram_ids:
+        try:
+            await send(bot, subscribe.offer(assistant, user.telegram_id, user.language_code, event.chat.id,
+                                            event.chat.title or "?"))
+        except Exception:
+            log.info("could not offer a required chat to admin=%s", user.telegram_id)
     if event.chat.type == ChatType.CHANNEL:
         outs = [Out(user.telegram_id, t(user.language_code, "channel_hint"))]
     else:

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 from datetime import timezone
 
+from app.bot import subscribe
 from app.bot.guide import GUIDE
 from app.bot.more import BROADCAST_MAX
 from app.bot.plans import NAMES, NEEDS, SOLD
@@ -98,6 +99,14 @@ class ButtonUI:
             if status != "ok":
                 return [Out(tg, t(lang, status))]
             return [message, Out(tg, t(lang, "answer_sent"), menu=lang, confirm=True)]
+        if kind == "sub_add":
+            if tg not in self.settings.admin_telegram_ids:
+                return [Out(tg, t(lang, "expired"))]
+            ref = subscribe.parse_ref(text)
+            if ref is None:
+                self._pending[tg] = (kind, "")
+                return [Out(tg, subscribe.s(lang, "ask"), buttons=[[(t(lang, "b_cancel"), "x:")]])]
+            return [Out(tg, "", mod=("require", ref), actor=tg)]
         if kind == "admin_id":
             return await self.admin_card(tg, lang, text)
         if kind in ("broadcast", "message"):
@@ -271,7 +280,9 @@ class ButtonUI:
             [b("b_feedbacks", "a:feedbacks"), b("b_payments", "a:payments")],
             [b("b_broadcast", "a:broadcast"), b("b_find", "a:find")],
             [b("b_revenue", "a:revenue"), b("b_prices", "a:prices")],
-            [b("b_promos", "a:promo"), b("b_ads", "a:ads")], [b("b_export", "a:export")]])]
+            [b("b_promos", "a:promo"), b("b_ads", "a:ads")], [b("b_export", "a:export")],
+            [(subscribe.s(lang, "panel", count=len(subscribe.required(self.store)),
+                          limit=subscribe.MAX_CHATS).split("\n")[0], "a:subs")]])]
 
     async def admin_card(self, tg: int, lang: str, raw: str) -> list:
         from app.bot.assistant import Out
@@ -307,6 +318,15 @@ class ButtonUI:
         back = [[(t(lang, "b_back"), "a:panel")]]
         if action in ("revenue", "export", "prices", "price", "promo", "ads", "newad"):
             return await self.growth_admin(tg, lang, action, rest)
+        if action == "subs":
+            return subscribe.panel(self, tg, lang)
+        if action == "subs_add":
+            return self._ask(tg, lang, "sub_add", subscribe.s(lang, "ask"))
+        if action == "subs_del":
+            subscribe.remove(self, rest)
+            return subscribe.panel(self, tg, lang)
+        if action == "subs_ref" and rest.lstrip("-").isdecimal():
+            return [Out(tg, "", mod=("require", int(rest)), actor=tg)]
         if action == "send":
             if draft is None:  # already sent or cancelled: a second press must not repeat it
                 return [Out(tg, t(lang, "expired"))]

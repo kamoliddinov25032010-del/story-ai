@@ -101,6 +101,9 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._waiting_faq: dict[int, str] = {}
         self.init_fun()
         self.init_agent()
+        self._subscribed: dict[int, tuple] = {}  # people recently seen to have joined the required chats
+        self._sub_warned: set = set()
+        self._start_payload: dict[int, str] = {}  # "/start ref_..." held back until they subscribe
 
     @property
     def _drafts(self) -> dict[str, Draft]:

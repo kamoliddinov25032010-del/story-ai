@@ -18,6 +18,7 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher
 from aiogram.types import BotCommand, MenuButtonCommands
 
+from app.bot import subscribe
 from app.bot.assistant import Assistant
 from app.bot.store import AssistantStore
 from app.bot.handlers import groups, router, send
@@ -120,6 +121,10 @@ async def main() -> None:
 
             return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
 
+        def unsubscribed(uid: int) -> bool:
+            return bool(asyncio.run_coroutine_threadsafe(
+                subscribe.missing(bot, assistant, uid), loop).result(timeout=60))
+
         def info_limit(uid: int) -> int:
             async def look_up() -> int:
                 user = await services.users.get_by_telegram_id(uid)
@@ -129,7 +134,7 @@ async def main() -> None:
 
         start_miniapp(MiniApi(store, prices, runner=on_loop,
                               sender=assistant.send_draft, deliver=deliver, replier=assistant.answer_question,
-                              premium=premium, banned=banned, local_now=assistant.local_now,
+                              premium=premium, banned=banned, unsubscribed=unsubscribed, local_now=assistant.local_now,
                               info_limit=info_limit),
                       settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))

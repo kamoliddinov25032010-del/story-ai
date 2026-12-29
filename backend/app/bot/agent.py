@@ -19,7 +19,7 @@ from collections import deque
 from pydantic import BaseModel, Field
 
 from app.ai.prompts import mask_personal
-from app.bot import profiles
+from app.bot import profiles, subscribe
 from app.bot.agent_texts import LABELS
 from app.bot.plans import SOLD
 from app.bot.premium import BIO_MAX, TONES
@@ -100,7 +100,9 @@ ACTIONS = {
     "send_feedback": 'text: str — to the bot team',
 }
 ADMIN_ACTIONS = {
-    "admin_view": 'what: "stats" | "users" | "feedbacks" | "payments" | "revenue" | "premium" | "banned" | "active"',
+    "admin_view": 'what: "stats" | "users" | "feedbacks" | "payments" | "revenue" | "premium" | "banned" | "active" | "subs" (required subscription)',
+    "admin_sub_add": 'chat: "@username" | "-100..." id — require everyone to join this channel or group',
+    "admin_sub_remove": 'chat_id: int — stop requiring it (ids are in <state>.required_subscription)',
     "admin_grant": f'user_id: int, days: int, plan: {" | ".join(SOLD)}',
     "admin_revoke": 'user_id: int',
     "admin_ban": 'user_id: int',
@@ -118,7 +120,7 @@ RISKY = frozenset({
     "send_draft", "drop_draft", "remove_photo", "set_username", "group_post", "group_edit_post", "group_pin_post",
     "group_delete_post", "group_faq_post", "group_clean", "group_leave", "group_welcome", "group_daily",
     "admin_grant", "admin_revoke", "admin_ban", "admin_unban", "admin_refund", "admin_message",
-    "admin_broadcast", "admin_price",
+    "admin_broadcast", "admin_price", "admin_sub_add", "admin_sub_remove",
 })
 
 
@@ -220,6 +222,9 @@ class AgentFeatures:
             "waiting_questions": [{"id": q["id"], "from": q["who"]} for q in owner.questions],
             "drafts": [{"id": key, "for": d.who} for key, d in self._drafts.items() if d.owner_id == tg],
         }
+        if tg in self.settings.admin_telegram_ids:
+            state["required_subscription"] = [{"chat_id": c["id"], "title": c["title"]}
+                                              for c in subscribe.required(self.store)]
         return state
 
     async def agent_message(self, user, text: str) -> list:
@@ -618,8 +623,16 @@ class AgentFeatures:
             return [Out(tg, t(lang, "expired"))]
         if name == "admin_view":
             what = _one_of(args, "what", ("stats", "users", "feedbacks", "payments", "revenue", "premium",
-                                          "banned", "active"))
+                                          "banned", "active", "subs"))
             return await self.admin_button(user, what)
+        if name == "admin_sub_add":
+            ref = subscribe.parse_ref(_text(args, "chat", 100))
+            if ref is None:
+                raise BadArgument("chat")
+            return [Out(tg, "", mod=("require", ref), actor=tg)]
+        if name == "admin_sub_remove":
+            subscribe.remove(self, str(_number(args, "chat_id")))
+            return subscribe.panel(self, tg, lang)
         if name == "admin_broadcast":
             body = _text(args, "text", 3000)
             return [Out(tg, t(lang, "sent_count", sent="{sent}", total="{total}"),

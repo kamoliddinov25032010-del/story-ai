@@ -79,5 +79,7 @@ LABELS = {
     "admin_refund": ("Stars to'lovini qaytarish", "Вернуть Stars", "Refund Stars"),
     "admin_message": ("Foydalanuvchiga xabar", "Сообщение пользователю", "Message a user"),
     "admin_broadcast": ("HAMMAGA xabar yuborish", "Рассылка ВСЕМ", "Broadcast to EVERYONE"),
+    "admin_sub_add": ("Majburiy obunaga qo'shish", "Добавить в обязательную подписку", "Require a subscription"),
+    "admin_sub_remove": ("Majburiy obunadan olib tashlash", "Убрать из обязательной подписки", "Stop requiring a subscription"),
     "admin_price": ("Tarif narxini o'zgartirish", "Изменить цену тарифа", "Change a plan price"),
 }

@@ -72,6 +72,7 @@ class MiniApi:
                  replier: Callable[[int, str, str], tuple[str, object]] | None = None,
                  premium: Callable[[int], bool] | None = None,
                  banned: Callable[[int], bool] | None = None,
+                 unsubscribed: Callable[[int], bool] | None = None,
                  local_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
                  info_limit: Callable[[int], int] | None = None):
         self.store = store
@@ -85,6 +86,7 @@ class MiniApi:
         self._replier = replier  # replier(uid, question_id, text) -> (status, outgoing message)
         self._premium = premium  # premium(uid) and banned(uid) are asked from the request's own thread
         self._banned = banned
+        self._unsubscribed = unsubscribed
         self._local_now = local_now  # the bot's clock: the per-day counters are keyed by its local date
         self._info_limit = info_limit  # info_limit(uid): the plan's knowledge size, asked like premium(uid)
         self._is_premium = False
@@ -132,6 +134,8 @@ class MiniApi:
     def handle(self, method: str, path: str, body: dict, uid: int) -> tuple[int, dict]:
         if self._banned is not None and self._banned(uid):
             return 403, {"error": "Hisobingiz bloklangan"}
+        if self._unsubscribed is not None and self._unsubscribed(uid):
+            return 403, {"error": "Avval botda majburiy obunani bajaring (/start)"}
         premium = bool(self._premium and path.startswith("/api/quick") and self._premium(uid))
 
         limited = self._info_limit and path.startswith(("/api/kb", "/api/gaps", "/api/questions"))
