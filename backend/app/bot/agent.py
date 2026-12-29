@@ -39,7 +39,7 @@ INFO_SHOWN = 8000
 # screens that can simply be opened: name -> the menu command behind it
 SCREENS = ("status", "report", "week", "digest", "mode", "pause", "style", "hours", "quick", "faq", "templates",
            "biztype", "greet", "profile", "groups", "questions", "premium", "guide", "help", "language",
-           "feedback", "paysupport", "quiz", "score", "kurs", "setup", "test", "invite", "chat", "admin")
+           "feedback", "paysupport", "quiz", "score", "kurs", "setup", "test", "invite", "chat", "admin", "news")
 
 # name -> arguments and meaning, exactly what the planner is told
 ACTIONS = {

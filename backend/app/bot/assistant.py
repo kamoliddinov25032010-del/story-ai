@@ -20,7 +20,7 @@ from app.bot.extras import ADMIN_COMMANDS, FAQ_TOPICS, FEEDBACK_KEEP, FEEDBACK_M
 from app.bot.groups import GroupFeatures
 from app.bot.moderation import ModerationFeatures
 from app.bot.more import MoreFeatures
-from app.bot import profiles
+from app.bot import news, profiles
 from app.bot.plans import SOLD, PlanFeatures
 from app.bot.profile import ProfileFeatures
 from app.bot.premium import (ANSWER_MAX, COMMANDS as PREMIUM_COMMANDS, QUICK_MAX, TONES, PremiumFeatures, in_work_hours,
@@ -70,6 +70,7 @@ class Out:
     mod: tuple = ()  # group action: ("delete", id) | ("mute", user, minutes) | ("pin", id) | ("edit", id) | ("post",)
     actor: int = 0  # the group owner the action is done for
     video: str = ""  # path of a video file sent before `text` (the intro on /start)
+    post: dict | None = None  # a news post to send; with `broadcast` it goes to all of those chats
     confirm: bool = False  # "sent" notice: dropped when the send before it failed
 
 
@@ -101,6 +102,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._waiting_faq: dict[int, str] = {}
         self.init_fun()
         self.init_agent()
+        self._news_draft: dict[int, dict] = {}  # admin's post waiting for "publish"
         self._subscribed: dict[int, tuple] = {}  # people recently seen to have joined the required chats
         self._sub_warned: set = set()
         self._start_payload: dict[int, str] = {}  # "/start ref_..." held back until they subscribe
@@ -260,6 +262,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return [Out(tg, self.digest_text(owner, lang, self.local_now()))]
         if action == "templates":
             return self.template_menu(tg, lang)
+        if action == "news":
+            return news.show(self, tg, lang)
         if action == "agent":
             return self.agent_start(tg, lang)
         if action == "chat":

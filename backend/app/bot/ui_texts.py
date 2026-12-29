@@ -34,6 +34,7 @@ MENU_LABELS = {
     "premium": ('⭐ Premium sotib olish', '⭐ Купить Премиум', '⭐ Buy Premium'),
     "faq": ('❔ Tayyor javoblar', '❔ Готовые ответы', '❔ Ready answers'),
     "agent": ('🪄 AI ga buyruq', '🪄 Команда для ИИ', '🪄 AI command'),
+    "news": ('📰 Yangiliklar', '📰 Новости', '📰 News'),
     "questions": ('📥 Savollar', '📥 Вопросы', '📥 Questions'),
     "miniapp": ('📱 Mini App', '📱 Mini App', '📱 Mini App'),
     "biztype": ('🏷 Soha', '🏷 Сфера', '🏷 Business type'),
@@ -56,7 +57,7 @@ MENU_LABELS = {
     "kurs": ('💱 Valyuta kursi', '💱 Курс валют', '💱 Exchange rates'),
 }
 # Buttons of the main keyboard, shown next to the categories (not inside one)
-TOP_ACTIONS = ("miniapp", "agent", "questions")
+TOP_ACTIONS = ("miniapp", "agent", "news", "questions")
 # labels of earlier keyboards: a keyboard already on someone's phone keeps working
 PREVIOUS_LABELS = {"❔ Narx va manzil javobi": 'faq', '❔ Ответ о цене и адресе': 'faq', '❔ Price and address': 'faq', "⚡ So'zga tayyor javob": 'quick', "🧪 Sinab ko'rish": 'test', '🧪 Проверить': 'test', '🧪 Try it': 'test', '⏸ Pauza': 'pause', '⏸ Пауза': 'pause', '⏸ Pause': 'pause', '🗓 Haftalik': 'week', '🗓 За неделю': 'week', '🗓 Weekly': 'week', '📚 Bilimlar': 'c_data', '📚 База знаний': 'c_data', '📚 Knowledge': 'c_data', '🤖 Javob berish': 'c_reply', '🤖 Ответы': 'c_reply', '🤖 Replies': 'c_reply', '💎 Imkoniyatlar': 'c_premium', '💎 Возможности': 'c_premium', '💎 Extras': 'c_premium', '📊 Natijalar': 'c_stats', '📊 Результаты': 'c_stats', '📊 Results': 'c_stats', '⚙️ Sozlama va yordam': 'c_help', '⚙️ Настройки и помощь': 'c_help', '⚙️ Settings and help': 'c_help', '⬅️ Asosiy menyu': 'back', '⬅️ Главное меню': 'back', "🧭 Ma'lumot ustasi": 'setup', '🧭 Мастер данных': 'setup', '🧭 Setup wizard': 'setup', "📝 Ma'lumotlar": 'info', '📝 Информация': 'info', '📝 Information': 'info', '⚙️ Rejim': 'mode', '⚙️ Режим': 'mode', '⚙️ Mode': 'mode', '📊 Holat': 'status', '📊 Статус': 'status', '📊 Status': 'status', '📈 Hisobot': 'report', '📈 Отчёт': 'report', '📈 Report': 'report', '⭐ Premium': 'premium', '⭐ Премиум': 'premium', '❔ Tayyor savollar': 'faq', '❔ Частые вопросы': 'faq', '❔ FAQ': 'faq', '⚡ Tayyor javoblar': 'quick', '⚡ Быстрые ответы': 'quick', '⚡ Quick replies': 'quick', '⏰ Ish vaqti': 'hours', '⏰ Рабочие часы': 'hours', '⏰ Work hours': 'hours', '🎨 Uslub': 'style', '🎨 Стиль': 'style', '🎨 Style': 'style', '👤 Profil': 'profile', '👤 Профиль': 'profile', '👤 Profile': 'profile', '👥 Guruhlar': 'groups', '👥 Группы': 'groups', '👥 Groups': 'groups', '💬 Fikr bildirish': 'feedback', '💬 Отзыв': 'feedback', '💬 Feedback': 'feedback', '🌐 Til': 'language', '🌐 Язык': 'language', '🌐 Language': 'language', "💳 To'lov yordami": 'paysupport', '💳 Вопрос по оплате': 'paysupport', '💳 Payment help': 'paysupport', '❓ Yordam': 'help', '❓ Помощь': 'help', '❓ Help': 'help'}
 ADMIN_LABEL = {"uz": "🛠 Admin panel", "ru": "🛠 Админ-панель", "en": "🛠 Admin panel"}

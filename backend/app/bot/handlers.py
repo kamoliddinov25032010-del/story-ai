@@ -14,9 +14,9 @@ from aiogram.types import (BufferedInputFile, BusinessConnection, CallbackQuery,
 
 from app.bot.store import answers_by_day, total_answers
 from app.bot.assistant import PREMIUM_DAYS, Assistant, Out
-from app.bot import profiles, subscribe
+from app.bot import news, profiles, subscribe
 from app.bot.plans import NAMES, SOLD
-from app.bot.texts import ADMIN_LABEL, MENU, t
+from app.bot.texts import ADMIN_LABEL, MENU, menu_action, t
 from app.bot.ui_texts import SECTIONS, TOP_ACTIONS
 from app.config import miniapp_url
 from app.security.telegram_auth import TelegramUser
@@ -84,12 +84,33 @@ async def _edit_profile(bot: Bot, out: Out) -> bool:
     return True
 
 
-async def _broadcast(bot: Bot, chat_ids: list[int], text: str) -> int:
+async def _send_post(bot: Bot, chat_id: int, post: dict, assistant: Assistant | None) -> None:
+    """One news post. A file shipped with the bot is uploaded once, then reused by its Telegram id."""
+    kind, text, entities = post["kind"], post["text"], post.get("entities") or None
+    if kind == "text":
+        await bot.send_message(chat_id, text[:4096], entities=entities)
+        return
+    media = post.get("file_id") or FSInputFile(str(news.MEDIA_DIR / post["file"]))
+    extra = {} if kind == "video_note" else {"caption": text[:1024] or None, "caption_entities": entities}
+    sent = await getattr(bot, f"send_{kind}")(chat_id, media, **extra)
+    if not post.get("file_id"):
+        uploaded = getattr(sent, kind, None)
+        if uploaded is not None:
+            post["file_id"] = uploaded.file_id
+            if assistant is not None:
+                assistant.save()
+
+
+async def _broadcast(bot: Bot, chat_ids: list[int], text: str, post: dict | None = None,
+                     assistant: Assistant | None = None) -> int:
     sent = 0
     for chat_id in chat_ids:
         for _ in range(2):
             try:
-                await bot.send_message(chat_id, text[:4000])
+                if post:
+                    await _send_post(bot, chat_id, post, assistant)
+                else:
+                    await bot.send_message(chat_id, text[:4000])
                 sent += 1
                 break
             except Exception as error:
@@ -210,7 +231,14 @@ async def send(bot: Bot, outs: list[Out], assistant: Assistant | None = None) ->
             continue
         if out.broadcast:
             chat_ids, body = out.broadcast
-            out.text = out.text.format(sent=await _broadcast(bot, chat_ids, body), total=len(chat_ids))
+            out.text = out.text.format(sent=await _broadcast(bot, chat_ids, body, out.post, assistant),
+                                       total=len(chat_ids))
+        elif out.post:
+            try:
+                await _send_post(bot, out.chat_id, out.post, assistant)
+            except Exception:  # one broken post must not stop the rest
+                log.exception("a news post could not be sent")
+            continue
         if out.profile:
             if not await _edit_profile(bot, out):
                 out.text = out.fail
@@ -322,6 +350,28 @@ async def _gate(bot: Bot, assistant: Assistant, user, payload: str = "") -> bool
     return True
 
 
+async def _on_news_input(bot: Bot, message: Message, assistant: Assistant, user) -> bool:
+    """The admin was asked for a news post and this message is it."""
+    tg = user.telegram_id
+    if tg not in assistant.settings.admin_telegram_ids or assistant._pending.get(tg, ("", ""))[0] != "news":
+        return False
+    text = message.text or ""
+    if text and (text.startswith("/") or menu_action(text)):
+        return False  # a command or a menu button: leave the question
+    kind, file_id = "text" if text else "", ""
+    # animation before document: Telegram fills both for a GIF
+    for name in ("animation", "video", "photo", "document", "audio", "voice", "video_note"):
+        media = getattr(message, name, None)
+        if media:
+            kind, file_id = name, (media[-1] if name == "photo" else media).file_id
+            break
+    entities = [e.model_dump(mode="json", exclude_none=True)
+                for e in (message.entities if text else message.caption_entities) or []]
+    await send(bot, news.draft_received(assistant, tg, user.language_code, kind, file_id,
+                                        text or message.caption or "", entities), assistant)
+    return True
+
+
 def _forwarded_chat(message: Message):
     """The channel (or anonymous-admin group) a forwarded message came from."""
     origin = message.forward_origin
@@ -357,7 +407,8 @@ async def on_photo(message: Message, bot: Bot, assistant: Assistant):
     if message.from_user is None or message.from_user.is_bot:
         return
     user = await assistant.services.users.upsert_from_telegram(_tg_user(message.from_user))
-    if await _gate(bot, assistant, user) or await _on_admin_forward(bot, message, assistant, user):
+    if await _gate(bot, assistant, user) or await _on_news_input(bot, message, assistant, user) \
+            or await _on_admin_forward(bot, message, assistant, user):
         return
     outs = await assistant.on_photo(user, message.photo[-1].file_id)
     assistant.save()
@@ -407,7 +458,8 @@ async def on_message(message: Message, bot: Bot, assistant: Assistant):
     text = message.text or ""
     parts = text.split(maxsplit=1)
     payload = parts[1] if len(parts) == 2 and parts[0] == "/start" else ""
-    if await _gate(bot, assistant, user, payload) or await _on_admin_forward(bot, message, assistant, user):
+    if await _gate(bot, assistant, user, payload) or await _on_news_input(bot, message, assistant, user) \
+            or await _on_admin_forward(bot, message, assistant, user):
         return
     outs = await assistant.on_text(user, text)
     assistant.save()  # after the change, so it is not lost if the bot restarts
@@ -422,7 +474,7 @@ async def _replace_panel(callback: CallbackQuery, data: str, outs: list[Out]) ->
     if data.partition(":")[0] not in PANEL_PREFIXES or len(outs) != 1 or callback.message is None:
         return False
     out = outs[0]
-    if not out.buttons or out.menu or out.profile or out.broadcast or out.document or out.mod or out.chat_id != callback.from_user.id:
+    if not out.buttons or out.menu or out.profile or out.broadcast or out.document or out.mod or out.post or out.chat_id != callback.from_user.id:
         return False
     try:
         await callback.message.edit_text(out.text[:4000], reply_markup=_markup(out))

@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 from datetime import timezone
 
-from app.bot import subscribe
+from app.bot import news, subscribe
 from app.bot.guide import GUIDE
 from app.bot.more import BROADCAST_MAX
 from app.bot.plans import NAMES, NEEDS, SOLD
@@ -99,6 +99,10 @@ class ButtonUI:
             if status != "ok":
                 return [Out(tg, t(lang, status))]
             return [message, Out(tg, t(lang, "answer_sent"), menu=lang, confirm=True)]
+        if kind == "news":
+            if tg not in self.settings.admin_telegram_ids:
+                return [Out(tg, t(lang, "expired"))]
+            return news.draft_received(self, tg, lang, "text", "", text, [])
         if kind == "sub_add":
             if tg not in self.settings.admin_telegram_ids:
                 return [Out(tg, t(lang, "expired"))]
@@ -281,6 +285,7 @@ class ButtonUI:
             [b("b_broadcast", "a:broadcast"), b("b_find", "a:find")],
             [b("b_revenue", "a:revenue"), b("b_prices", "a:prices")],
             [b("b_promos", "a:promo"), b("b_ads", "a:ads")], [b("b_export", "a:export")],
+            [(news.s(lang, "button"), "a:news")],
             [(subscribe.s(lang, "panel", count=len(subscribe.required(self.store)),
                           limit=subscribe.MAX_CHATS).split("\n")[0], "a:subs")]])]
 
@@ -318,6 +323,11 @@ class ButtonUI:
         back = [[(t(lang, "b_back"), "a:panel")]]
         if action in ("revenue", "export", "prices", "price", "promo", "ads", "newad"):
             return await self.growth_admin(tg, lang, action, rest)
+        if action == "news":
+            self._news_draft.pop(tg, None)
+            return news.panel(self, tg, lang)
+        if action.startswith("news_"):
+            return await news.admin(self, tg, lang, action, rest)
         if action == "subs":
             return subscribe.panel(self, tg, lang)
         if action == "subs_add":
