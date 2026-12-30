@@ -79,7 +79,8 @@ class MiniApi:
                  local_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
                  info_limit: Callable[[int], int] | None = None,
                  news: Callable[[], list] | None = None,
-                 command: Callable[[int, str], None] | None = None):
+                 command: Callable[[int, str], None] | None = None,
+                 account=None):
         self.store = store
         self.defaults = prices  # the bot's price defaults, used until the owner sets their own
         self.now = now
@@ -96,6 +97,7 @@ class MiniApi:
         self._info_limit = info_limit  # info_limit(uid): the plan's knowledge size, asked like premium(uid)
         self._news_posts = news  # the bot's news list (it puts the built-in video in)
         self._command = command  # command(uid, text): "AI ga buyruq", answered in the bot chat
+        self._account = account  # plan screen, payments and the reply test (miniapp/account.py)
         self._is_premium = False
         self._limit = MAX_INFO
         self._lock = threading.Lock()
@@ -149,6 +151,10 @@ class MiniApi:
             return 403, {"error": "Hisobingiz bloklangan"}
         if self._unsubscribed is not None and self._unsubscribed(uid):
             return 403, {"error": "Avval botda majburiy obunani bajaring (/start)"}
+        if path == "/api/account" or path.startswith("/api/account/"):
+            if self._account is None:
+                return 503, {"error": "Bu bo'lim hozir o'chiq"}
+            return self._account.handle(method, path, body, uid)  # off the loop: it schedules itself there
         premium = bool(self._premium and path.startswith("/api/quick") and self._premium(uid))
 
         limited = self._info_limit and path.startswith(("/api/kb", "/api/gaps", "/api/questions"))

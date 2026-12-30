@@ -75,8 +75,8 @@ class AIService:
                 await close()
 
     async def generate_reply(self, info: str, history: list[tuple[str, str]], message: str,
-                             tone: str = "normal", kind: str = "") -> Generation[ReplyOutput]:
-        system, user = reply_prompt(info, history, message, tone, kind)
+                             tone: str = "normal", kind: str = "", now: str = "") -> Generation[ReplyOutput]:
+        system, user = reply_prompt(info, history, message, tone, kind, now)
         generation = await self._structured(system, user, ReplyOutput)
         data = generation.data
         # A reply the model is not sure of, or an empty one, is never offered to the customer.

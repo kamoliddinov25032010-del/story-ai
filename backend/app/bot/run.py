@@ -16,16 +16,19 @@ import sys
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
-from aiogram.types import BotCommand, MenuButtonCommands
+from aiogram.types import BotCommand, LabeledPrice, MenuButtonCommands
 
 from app.bot import news, subscribe
 from app.bot.assistant import Assistant, Out
+from app.bot.plans import NAMES
 from app.bot.store import AssistantStore
+from app.bot.texts import t
 from app.bot.handlers import groups, router, send
 from app.bot.ui import INFO_LIMITS
 from app.config import Settings, load_dotenv
 from app.db import Database
 from app.container import build_services
+from app.miniapp.account import PAYLOAD, PREMIUM_DAYS, AccountApi
 from app.miniapp.api import MiniApi
 from app.miniapp.server import start as start_miniapp
 from app.singleton import single_instance_lock
@@ -147,10 +150,17 @@ async def main() -> None:
 
             return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
 
+        async def invoice(uid: int, lang: str, plan: str, stars: int) -> str:
+            return await bot.create_invoice_link(
+                title=NAMES[plan], description=t(lang, "invoice", days=PREMIUM_DAYS), payload=PAYLOAD + plan,
+                currency="XTR", provider_token="", prices=[LabeledPrice(label=NAMES[plan], amount=stars)])
+
+        account = AccountApi(assistant, invoice,
+                             lambda coro: asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=90))
         start_miniapp(MiniApi(store, prices, runner=on_loop,
                               sender=assistant.send_draft, deliver=deliver, replier=assistant.answer_question,
                               premium=premium, banned=banned, unsubscribed=unsubscribed, local_now=assistant.local_now,
-                              info_limit=info_limit, command=command, news=lambda: news.posts(assistant)),
+                              info_limit=info_limit, command=command, account=account, news=lambda: news.posts(assistant)),
                       settings.telegram_bot_token,
                       host=os.environ.get("MINIAPP_HOST", "0.0.0.0"), port=int(miniapp_port))
     task = asyncio.create_task(scheduler(bot, assistant))

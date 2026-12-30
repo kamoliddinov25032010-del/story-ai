@@ -42,9 +42,9 @@ def test_the_ai_gets_the_business_kind_for_a_customer_reply(tmp_path):
         seen = {}
         original = bot.services.ai.generate_reply
 
-        async def spy(info, history, message, tone="normal", kind=""):
+        async def spy(info, history, message, tone="normal", kind="", now=""):
             seen["kind"] = kind
-            return await original(info, history, message, tone, kind)
+            return await original(info, history, message, tone, kind, now)
 
         bot.services.ai.generate_reply = spy
         bot.store.owner(OWNER).profile = "clinic"

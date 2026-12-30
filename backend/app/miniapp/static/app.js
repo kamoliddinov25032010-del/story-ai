@@ -70,7 +70,7 @@
   async function api(method, path, body) {
     let res;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), path === "/account/try" ? 90000 : API_TIMEOUT_MS);
     try {
       res = await fetch("/api" + path, {
         method,
@@ -219,7 +219,7 @@
         </div>
       </section>
       <div class="tiles">
-        ${[["ai", "🪄", "AI ga buyruq"], ["news", "📰", "Yangiliklar"], ["game", "🎯", "O'yin"]].map(([to, mark, name]) => (
+        ${[["try", "💬", "Javobni sinash"], ["ai", "🪄", "AI ga buyruq"], ["news", "📰", "Yangiliklar"], ["game", "🎯", "O'yin"]].map(([to, mark, name]) => (
           `<button type="button" data-act="go" data-go="${to}"><span>${mark}</span>${name}</button>`)).join("")}
       </div>
       <div class="figures">
@@ -434,6 +434,7 @@
   // ------------------------------------------------------------ "more" and its screens
   const MORE = [
     ["ai", "AI ga buyruq", "Nima kerakligini yozing, bot o'zi bajaradi", "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"],
+    ["try", "Javobni sinash", "Bot mijozga nima deyishini oldindan ko'ring", ICONS.chat],
     ["news", "Yangiliklar", "So'nggi e'lon va videolar", "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"],
     ["game", "Savol ovchisi", "Otishma o'yin: savollarga javob oting", "M12 3l7 17-7-4-7 4z"],
     ["guide", "Qo'llanma", "Barcha funksiyalar qanday ishlaydi", "M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1z"],
@@ -541,11 +542,64 @@
       </article>`).join("");
   }
 
+  const meterRow = (label, row) => `
+    <div class="row"><span class="hint">${label}</span><span class="hint">${esc(row.used)} / ${esc(row.limit)}</span></div>
+    <div class="progress"><i style="--w:${Math.min(100, Math.round((row.used / row.limit) * 100))}%"></i></div>`;
+
   async function renderTariffs() {
-    const { plans } = await api("GET", "/tariffs");
-    return `<div class="plans">${plans.map((p) => `
-      <article class="card"><h2>${esc(p.name)}</h2><span class="price">${esc(p.price)} ⭐</span></article>`).join("")}</div>
-      <p class="hint">Sotib olish uchun botga o'ting va Tariflar tugmasini bosing.</p>`;
+    const a = await api("GET", "/account");
+    const until = a.expires ? new Date(a.expires * 1000).toLocaleDateString("uz-UZ") : "";
+    return `
+      <section class="hero">
+        <span class="status ${a.plan === "free" ? "idle" : ""}"><i></i>${a.plan === "free" ? "Bepul tarif" : "Faol tarif"}</span>
+        <h2>${esc(a.name)}</h2>
+        <p>${until ? `${esc(until)} gacha, ${esc(a.days_left)} kun qoldi` : "Imkoniyatni kengaytirish uchun tarif tanlang."}</p>
+        ${a.trial ? `<button class="btn primary" type="button" data-act="trial">${esc(a.trial_days)} kun bepul sinash</button>` : ""}
+      </section>
+      <section class="card">
+        <h2>Bugungi limit</h2>
+        ${meterRow("Mijozlarga javob", a.usage.reply)}
+        ${meterRow("AI suhbat", a.usage.chat)}
+        ${meterRow("AI buyruq", a.usage.agent)}
+      </section>
+      ${a.plans.map((p) => `
+      <article class="card plan ${p.current ? "current" : ""}">
+        <div class="row" style="margin-top:0"><h2>${esc(p.name)}</h2><span class="price">${esc(p.price)} ⭐<small> / ${esc(a.days)} kun</small></span></div>
+        <ul class="features">
+          <li>Kuniga ${esc(p.replies)} ta javob, ${esc(p.info)} belgi bilim</li>
+          <li>Kuniga ${esc(p.chats)} ta AI suhbat, ${esc(p.commands)} ta buyruq</li>
+          ${p.features.map((f) => `<li class="${f.on ? "" : "off"}">${esc(f.name)}</li>`).join("")}
+        </ul>
+        ${p.available ? `<button class="btn primary wide" type="button" data-act="buy" data-plan="${esc(p.id)}">${p.current ? "Uzaytirish" : "Sotib olish"}</button>` : ""}
+      </article>`).join("")}
+      <section class="card">
+        <h2>Promokod</h2>
+        <form data-form="promo">
+          <input name="code" maxlength="32" placeholder="Kodni kiriting" aria-label="Promokod" required autocomplete="off">
+          <div class="row end"><button class="btn primary" type="submit">Faollashtirish</button></div>
+        </form>
+      </section>`;
+  }
+
+  // ------------------------------------------------------------ reply test
+  let lastTry = null;
+
+  const tryResult = (r) => `
+    <p class="bubble them">${esc(r.question)}</p>
+    ${r.answered ? `<p class="bubble me">${esc(r.reply)}</p>` : `<p class="hint">Bot javob bermaydi, savol sizga yuboriladi. ${esc(r.why || "")}</p>`}
+    <div class="chips"><span class="chip ${r.answered ? "got" : "warn"}">${r.source === "quick" ? "Tayyor javob" : `AI ishonchi: ${esc(r.confidence)}%`}</span></div>`;
+
+  async function renderTry() {
+    return `
+      <section class="card">
+        <h2>Javobni sinab ko'rish</h2>
+        <p class="hint">Mijoz kabi savol yozing. Hech kimga hech narsa yuborilmaydi. AI javobi kunlik limitdan 1 ta oladi.</p>
+        <form data-form="try">
+          <textarea name="text" rows="2" maxlength="500" placeholder="Masalan: kurs narxi qancha?" aria-label="Savol" required></textarea>
+          <div class="row end"><button class="btn primary" type="submit">Tekshirish</button></div>
+        </form>
+      </section>
+      ${lastTry ? `<section class="card">${tryResult(lastTry)}</section>` : ""}`;
   }
 
   // ------------------------------------------------------------ news, AI commands, guide, game
@@ -620,7 +674,7 @@
     home: [renderHome, "Bugun"], inbox: [renderInbox, "Xabarlar"], customers: [renderCustomers, "Mijozlar"],
     kb: [renderKb, "Bilim bazasi"], more: [renderMore, "Yana"], stats: [renderStats, "Statistika"],
     schedule: [renderSchedule, "Ish vaqti"], groups: [renderGroups, "Guruhlar"], post: [renderPost, "Kunlik post"],
-    tariffs: [renderTariffs, "Tariflar"], news: [renderNews, "Yangiliklar"], ai: [renderAi, "AI ga buyruq"],
+    tariffs: [renderTariffs, "Tariflar"], try: [renderTry, "Javobni sinash"], news: [renderNews, "Yangiliklar"], ai: [renderAi, "AI ga buyruq"],
     guide: [renderGuide, "Qo'llanma"], game: [renderGame, "Savol ovchisi"],
   };
   const order = [...tabs.querySelectorAll("button")].map((b) => b.dataset.tab);
@@ -753,6 +807,20 @@
   };
 
   const REMOTE = {
+    async buy(el) {
+      const { link } = await api("POST", "/account/buy", { plan: el.dataset.plan });
+      if (!tg || !tg.openInvoice) throw new Error("Telegram ilovasini yangilang yoki botdagi Tariflar tugmasidan foydalaning");
+      await new Promise((done) => tg.openInvoice(link, (status) => {
+        if (status === "paid") toast("To'lov qabul qilindi");
+        else if (status === "failed") toast("To'lov amalga oshmadi", false);
+        done();
+      }));
+      await new Promise((done) => setTimeout(done, 1500)); // bot to'lov xabarini qayta ishlab ulgursin
+    },
+    async trial() {
+      await api("POST", "/account/trial", {});
+      toast("Sinov muddati yoqildi");
+    },
     async "news-send"(el) {
       await api("POST", `/news/${el.dataset.id}/send`, {});
       toast("Botdagi chatga yuborildi");
@@ -863,6 +931,11 @@
   }
 
   const SUBMIT = {
+    async try(form, fd) {
+      const question = String(fd.get("text")).trim();
+      lastTry = { ...(await api("POST", "/account/try", { text: question })), question };
+    },
+    async promo(form, fd) { await api("POST", "/account/promo", { code: String(fd.get("code")).trim() }); },
     async agent(form, fd) { await api("POST", "/agent", { text: String(fd.get("text")).trim() }); },
     async reply(form, fd) {
       const text = String(fd.get("text")).trim();
@@ -901,7 +974,7 @@
     try {
       await SUBMIT[kind](form, new FormData(form));
       forget(`${kind}:${form.dataset.id || ""}:`);
-      if (kind !== "reply") toast(kind === "agent" ? "Yuborildi. Javob botdagi chatga keladi" : "Saqlandi");
+      if (kind !== "reply" && kind !== "try") toast(kind === "agent" ? "Yuborildi. Javob botdagi chatga keladi" : kind === "promo" ? "Promokod faollashtirildi" : "Saqlandi");
       await refresh();
     } catch (err) {
       toast(err.message, false);

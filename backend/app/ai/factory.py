@@ -18,4 +18,9 @@ def build_ai_service(settings: Settings) -> AIService:
                 timeout=settings.ai_timeout_seconds,
             )
         )
+    if settings.fallback_api_key and settings.fallback_base_url and settings.fallback_model:
+        providers.append(
+            OpenAICompatTextProvider(name="fallback", base_url=settings.fallback_base_url,
+                                     api_key=settings.fallback_api_key, model=settings.fallback_model,
+                                     timeout=settings.ai_timeout_seconds))
     return AIService(providers, timeout_seconds=settings.ai_timeout_seconds)

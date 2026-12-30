@@ -19,6 +19,10 @@ PROMISE = re.compile(
     r"discount\w*|promo\w*|guarantee\w*|refund\w*|booking|bonus\w*)\b",
     re.IGNORECASE,
 )
+# A short number next to money or percent is a price all the same: "25 ming", "99$", "20%"
+SHORT_AMOUNT = re.compile(
+    r"(?<![\d.,])(\d{1,2})\s*(?:%|\$|€|(?:ming|mln|million|so['’ʻ]?m|сум|тыс|млн|usd)(?!\w))|\$\s*(\d{1,2})(?![\d.,])",
+    re.IGNORECASE)
 MIN_DIGITS = 3  # shorter numbers ("2 ta", "5 kun") are too common to be a fact on their own
 
 
@@ -56,6 +60,11 @@ def reply_problem(reply: str, info: str) -> str | None:
     unknown_numbers = _digit_groups(reply) - _digit_groups(info)
     if unknown_numbers:
         return f"number {sorted(unknown_numbers)[0]!r} is not in the owner's info"
+    written = set(re.findall(r"\d+", info))
+    for match in SHORT_AMOUNT.finditer(reply):
+        amount = match.group(1) or match.group(2)
+        if amount not in written:
+            return f"amount {amount!r} is not in the owner's info"
     unknown_times = _times(reply) - _times(info)
     if unknown_times:
         return f"time {sorted(unknown_times)[0]!r} is not in the owner's info"

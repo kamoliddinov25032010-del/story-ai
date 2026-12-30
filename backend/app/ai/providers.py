@@ -6,8 +6,12 @@ Image, video and search providers follow the same pattern in later stages.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Any, Protocol
+
+
+RETRY_STATUSES = (429, 500, 502, 503, 504)
 
 
 class ProviderError(Exception):
@@ -34,7 +38,7 @@ class OpenAICompatTextProvider:
     (OpenAI and many compatible vendors). Not yet exercised against a live endpoint."""
 
     def __init__(self, name: str, base_url: str, api_key: str, model: str, timeout: float = 60.0, client: Any = None,
-                 temperature: float = 0.3):
+                 temperature: float = 0.3, retry_delay: float = 1.0):
         self.name = name
         self._model = model
         # Low on purpose: replies must repeat the owner's facts, not improvise. Free-form chat uses the same value.
@@ -43,6 +47,7 @@ class OpenAICompatTextProvider:
         self._headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         self._timeout = timeout
         self._client = client
+        self._retry_delay = retry_delay
 
     def _get_client(self):
         if self._client is None:
@@ -60,13 +65,17 @@ class OpenAICompatTextProvider:
         body = {
             "model": self._model,
             "temperature": self._temperature,
-            "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         }
+        if "JSON" in system:  # only structured requests: free chat must come back as plain text
+            body["response_format"] = {"type": "json_object"}
         try:
             resp = await self._get_client().post(self._url, headers=self._headers, json=body)
             if resp.status_code == 400:  # some models reject the optional parameters
                 body = {k: v for k, v in body.items() if k not in ("temperature", "response_format")}
+                resp = await self._get_client().post(self._url, headers=self._headers, json=body)
+            if resp.status_code in RETRY_STATUSES:  # busy or briefly down: one more try
+                await asyncio.sleep(self._retry_delay)
                 resp = await self._get_client().post(self._url, headers=self._headers, json=body)
         except Exception as exc:  # network errors, timeouts
             raise ProviderError(f"{self.name}: request failed: {type(exc).__name__}") from exc

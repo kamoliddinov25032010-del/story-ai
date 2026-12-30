@@ -37,11 +37,15 @@ def in_work_hours(owner: Owner, now: datetime) -> bool:
     return start <= minute < end if start < end else minute >= start or minute < end
 
 
+UZ_ENDINGS = r"(?:(?:lari|ingiz|i)(?:ni|ga|da|dan)?|ni|ga|da|dan)?"
+
+
 def quick_answer(owner: Owner, message: str) -> str:
     """The answer for the longest keyword found as a whole word in the message."""
     text = message.casefold()
     for key in sorted(owner.quick, key=len, reverse=True):
-        if re.search(rf"(?<!\w){re.escape(key)}(?!\w)", text):
+        ending = UZ_ENDINGS if len(key) >= 4 and key[-1].isascii() else ""
+        if re.search(rf"(?<!\w){re.escape(key)}{ending}(?!\w)", text):
             return owner.quick[key]
     return ""
 

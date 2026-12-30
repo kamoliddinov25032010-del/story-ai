@@ -38,6 +38,7 @@ from app.security.telegram_auth import TelegramUser
 log = logging.getLogger("storyai.assistant")
 INFO_MAX = INFO_LIMITS
 MESSAGE_MAX = 1000
+HISTORY_MAX = 10  # earlier messages of a chat that the AI sees
 OWNER_PAUSE_SECONDS = 600  # the owner is talking themselves: stay out of the way
 PREMIUM_DAYS = 30
 MAX_DRAFTS = 500
@@ -89,7 +90,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         self._waiting_photo: set[int] = set()
         self.services, self.settings, self.store, self._clock = services, settings, store, clock
         self._waiting_info: set[int] = set()
-        self._history: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=6))
+        self._history: dict[tuple[int, int], deque] = defaultdict(lambda: deque(maxlen=HISTORY_MAX))
         self._latest: dict[tuple[int, int], int] = {}
         self._paused: dict[tuple[int, int], float] = {}
         self._notified: set[tuple[int, str]] = set()
@@ -535,7 +536,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 self._notify_once(owner.telegram_id, lang, "quota")
         try:
             result = (await self.services.ai.generate_reply(
-                owner.info, history, text, owner.tone if premium else "normal", kind=profiles.kind_of(owner))).data
+                owner.info, history, text, owner.tone if premium else "normal", kind=profiles.kind_of(owner),
+                now=f"{self.local_now():%A %Y-%m-%d %H:%M}")).data
         except Exception:
             await self.services.usage.refund(user.id, "reply")
             log.exception("reply failed owner=%s", owner.telegram_id)
@@ -788,7 +790,7 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
                 if not 1 <= days <= 365:
                     return say("Kun 1 dan 365 gacha bo'lishi kerak")
                 plan = parts[2] if len(parts) > 2 and parts[2] in SOLD else "pro"
-                await usage.set_plan(record.id, plan, datetime.now(timezone.utc) + timedelta(days=days))
+                await self.activate(record, plan, days)
                 self._log_payment(target, 0, days, f"admin:{tg}", by=tg)
                 self.flush()  # a paid-for or granted plan is written at once
                 return say(f"✅ {target} ga {days} kunlik Premium berildi")

@@ -13,7 +13,7 @@ class FakeAI:
         self.calls = []
         self.result = SimpleNamespace(can_answer=can_answer, reply=reply)
 
-    async def generate_reply(self, info, history, message, tone="normal", kind=""):
+    async def generate_reply(self, info, history, message, tone="normal", kind="", now=""):
         self.calls.append((info, message))
         return SimpleNamespace(data=self.result)
 

@@ -74,6 +74,10 @@ class Settings:
     text_provider_model: str = ""
     text_provider_api_key: str = field(default="", repr=False)
     ai_timeout_seconds: float = 60.0
+    # used only when the first provider fails; empty = no fallback
+    fallback_base_url: str = ""
+    fallback_model: str = ""
+    fallback_api_key: str = field(default="", repr=False)
 
     @property
     def is_production(self) -> bool:
@@ -85,9 +89,11 @@ class Settings:
         if self.is_production and not self.data_file:
             raise ConfigError("DATA_FILE is required when APP_ENV=production (put it on a persistent volume)")
 
-        url = urlsplit(self.text_provider_base_url)
-        if url.scheme == "http" and url.hostname not in ("localhost", "127.0.0.1", "::1"):
-            raise ConfigError("TEXT_PROVIDER_BASE_URL must use https: customer messages and the API key go there")
+        for name, value in (("TEXT_PROVIDER_BASE_URL", self.text_provider_base_url),
+                            ("TEXT_PROVIDER_FALLBACK_BASE_URL", self.fallback_base_url)):
+            url = urlsplit(value)
+            if url.scheme == "http" and url.hostname not in ("localhost", "127.0.0.1", "::1"):
+                raise ConfigError(f"{name} must use https: customer messages and the API key go there")
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -108,5 +114,8 @@ class Settings:
             text_provider_base_url=e.get("TEXT_PROVIDER_BASE_URL", ""),
             text_provider_model=e.get("TEXT_PROVIDER_MODEL", ""),
             text_provider_api_key=e.get("TEXT_PROVIDER_API_KEY", ""),
+            fallback_base_url=e.get("TEXT_PROVIDER_FALLBACK_BASE_URL", ""),
+            fallback_model=e.get("TEXT_PROVIDER_FALLBACK_MODEL", ""),
+            fallback_api_key=e.get("TEXT_PROVIDER_FALLBACK_API_KEY", ""),
             ai_timeout_seconds=float(e.get("AI_TIMEOUT_SECONDS", "60")),
         )

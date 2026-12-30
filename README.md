@@ -14,7 +14,7 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - **Tariflar:** Start (75 ⭐), Pro (`PREMIUM_STARS`, standart 150 ⭐), Business (400 ⭐). Narxlarni admin paneldan o'zgartirish mumkin.
 - **Guruhlar (Premium):** botni guruhga qo'shing. "Har bir xabar" rejimi uchun uni admin qiling. Moderatsiya: so'kinish, havola, flood, kirish-chiqish xabarlarini tozalash, tungi rejim, kunlik post.
 - **Bepul:** `/chat` (AI suhbat, kuniga 5 ta), `/quiz` (kunlik savol, ball), `/score`, `/kurs` (Markaziy bank kursi).
-- **Limitlar:** bepul kuniga 30 javob. Premium: 500 javob. Mijoz bir soatda 10 tadan ko'p AI javob olmaydi.
+- **Limitlar (kuniga javob):** bepul 30, Start 150, Pro 500, Business 2000. Mijoz bir soatda 10 tadan ko'p AI javob olmaydi.
 
 ## O'rnatish
 1. @BotFather → /mybots → bot → Bot Settings → Business Mode (yoki Secretary Mode) → yoqing.
@@ -34,7 +34,7 @@ Telegram ichida ochiladigan panel: zumrad rangli "liquid glass" dizayn, standart
 - **Xabarlar:** bot tayyorlagan javoblarni tasdiqlash; kutayotgan mijozga ilovadan javob yozish, tayyor javobni bir bosishda qo'yish, javobni bilim bazasiga eslab qolish.
 - **Mijozlar:** barcha yozganlar, qidiruv, oxirgi yozishma, shaxsiy eslatma, chatda botni 24 soatga jim qilish.
 - **Bilim:** biznes ma'lumoti, shablonlar, takrorlanuvchi savollar, tayyor javoblar (qo'shish pullik tarifda).
-- **Yana:** statistika, ish vaqti, guruhlar, kunlik post, tariflar.
+- **Yana:** javobni sinash, tarif (limitlar, sotib olish, sinov muddati, promokod), statistika, ish vaqti, guruhlar, kunlik post, tariflar.
 - Menyuda 📱 Mini App tugmasi: `.env` ga `MINIAPP_URL=https://<domen>/` yozing (faqat HTTPS). Bo'lmasa tugma chiqmaydi.
 - Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Server o'zi HTTPS qilmaydi: uni faqat HTTPS domen (reverse proxy yoki Railway domeni) orqali tashqariga chiqaring, portni to'g'ridan-to'g'ri ochiq qoldirmang.
 - Admin panel (tugmalar): 🟢 Faol foydalanuvchilar (so'nggi 7 kun), sahifalangan foydalanuvchilar ro'yxati (oxirgi faollik bo'yicha), har bir foydalanuvchi kartasida oxirgi faollik, statistikada faollar soni.
@@ -46,7 +46,7 @@ Telegram ichida ochiladigan panel: zumrad rangli "liquid glass" dizayn, standart
 - Mini App so'rovlari bot bilan bir xil ma'lumotni o'zgartiradi, shuning uchun ular bot event loop'ida bajariladi (parallel yozish yo'q).
 - @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.
 - Har bir so'rov Telegram initData imzosi bilan tekshiriladi. Boshqa eganing ma'lumotiga kirish 404 qaytaradi.
-- Tarif sotib olish botda qoladi. Ilovadan yuborilgan javob Telegram'ga yetib bormasa, bot egasiga matni bilan xabar beradi.
+- Tarifni ilovaning o'zida Telegram Stars bilan sotib olsa bo'ladi. Ilovadan yuborilgan javob Telegram'ga yetib bormasa, bot egasiga matni bilan xabar beradi.
 
 ## Testlar
 `cd backend && pip install -r requirements-dev.txt && pytest`
