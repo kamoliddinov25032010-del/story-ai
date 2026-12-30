@@ -90,8 +90,8 @@
       g.combo += 1; g.answered += 1; g.kills += 1;
       const gain = (foe.kind === "normal" ? 10 : 25) * multiplier();
       g.score += gain;
-      note(foe.x, foe.y, `+${gain}`, "#c4b5fd");
-      burst(foe.x, foe.y, foe.kind === "angry" ? "#fb7185" : "#a5b4fc");
+      note(foe.x, foe.y, `+${gain}`, "#99f6d4");
+      burst(foe.x, foe.y, foe.kind === "angry" ? "#fb7185" : "#6ee7b7");
       beep(520 + Math.min(g.combo, 30) * 18);
       if (Math.random() < 0.08) {
         const kind = pick(g.lives < 3 ? ["triple", "shield", "bomb", "heart"] : ["triple", "shield", "bomb"]);
@@ -225,19 +225,19 @@
 
     function gradient(x, y, size) {
       const fill = ctx.createLinearGradient(x - size, y - size, x + size, y + size);
-      fill.addColorStop(0, "#7c3aed"); fill.addColorStop(0.5, "#4f46e5"); fill.addColorStop(1, "#2563eb");
+      fill.addColorStop(0, "#5cf7c4"); fill.addColorStop(0.5, "#1fd79a"); fill.addColorStop(1, "#0f9f7a");
       return fill;
     }
 
     function draw() {
       const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, "#0f0c22"); sky.addColorStop(1, "#231a52");
+      sky.addColorStop(0, "#030a08"); sky.addColorStop(1, "#0b3a2c");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
       if (!g) return;
       ctx.save();
       if (g.shake) ctx.translate(rand(-5, 5), rand(-5, 5));
-      ctx.fillStyle = "#c4b5fd";
+      ctx.fillStyle = "#99f6d4";
       for (const s of g.stars) { ctx.globalAlpha = s.s / 3; ctx.fillRect(s.x, s.y, s.s, s.s); }
       ctx.globalAlpha = 1;
       ctx.fillStyle = "rgba(251,113,133,.45)";
@@ -245,23 +245,23 @@
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
 
       for (const s of g.shots) {
-        ctx.fillStyle = g.triple > 0 ? "#fbbf24" : "#c4b5fd";
+        ctx.fillStyle = g.triple > 0 ? "#fbbf24" : "#99f6d4";
         ctx.beginPath(); ctx.moveTo(s.x, s.y - 9); ctx.lineTo(s.x + 5, s.y + 6); ctx.lineTo(s.x, s.y + 2); ctx.lineTo(s.x - 5, s.y + 6); ctx.fill();
       }
       ctx.font = "600 14px system-ui, sans-serif";
       for (const f of g.foes) {
-        bubble(f.x, f.y, f.w, f.h, f.flash ? "#fff" : f.kind === "angry" ? "#e11d48" : f.kind === "long" ? "#4338ca" : "#ece7ff");
-        ctx.fillStyle = f.kind === "normal" ? "#1b1640" : "#fff";
+        bubble(f.x, f.y, f.w, f.h, f.flash ? "#fff" : f.kind === "angry" ? "#e11d48" : f.kind === "long" ? "#0f766e" : "#e6fff5");
+        ctx.fillStyle = f.kind === "normal" ? "#06251c" : "#fff";
         ctx.fillText(f.text, f.x, f.y);
-        if (f.max > 1) for (let i = 0; i < f.hp; i++) { ctx.fillStyle = "#c4b5fd"; ctx.fillRect(f.x - 14 + i * 10, f.y + 22, 8, 3); }
+        if (f.max > 1) for (let i = 0; i < f.hp; i++) { ctx.fillStyle = "#99f6d4"; ctx.fillRect(f.x - 14 + i * 10, f.y + 22, 8, 3); }
       }
       if (g.boss) {
         const b = g.boss;
         bubble(b.x, b.y, 164, 66, b.flash ? "#fff" : "#f59e0b");
-        ctx.fillStyle = "#1b1640"; ctx.font = "800 15px system-ui, sans-serif";
+        ctx.fillStyle = "#06251c"; ctx.font = "800 15px system-ui, sans-serif";
         ctx.fillText("KATTA BUYURTMA", b.x, b.y - 7);
         ctx.fillStyle = "rgba(27,22,64,.3)"; ctx.fillRect(b.x - 62, b.y + 12, 124, 6);
-        ctx.fillStyle = "#1b1640"; ctx.fillRect(b.x - 62, b.y + 12, 124 * Math.max(0, b.hp / b.max), 6);
+        ctx.fillStyle = "#06251c"; ctx.fillRect(b.x - 62, b.y + 12, 124 * Math.max(0, b.hp / b.max), 6);
       }
       for (const d of g.drops) {
         const [label, color] = POWERS[d.kind];

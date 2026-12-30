@@ -120,10 +120,37 @@
 
   const clockOf = (seconds) => new Date(seconds * 1000).toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
 
-  function weekStrip(days) {
+  const weekday = (day) => WEEKDAYS[new Date(day + "T12:00:00").getDay()];
+
+  /** A smooth area line for the last seven days; the numbers sit under it, in the same columns. */
+  function trend(days) {
     const max = Math.max(1, ...days.map((d) => d.count));
-    return `<div class="week" role="img" aria-label="So'nggi 7 kundagi javoblar: ${days.map((d) => d.count).join(", ")}">${days.map((d, i) => `
-      <div><b>${d.count || ""}</b><i style="--h:${Math.round((d.count / max) * 52)}px;--d:${i}"></i><span>${WEEKDAYS[new Date(d.day + "T12:00:00").getDay()]}</span></div>`).join("")}</div>`;
+    const pts = days.map((d, i) => [i * 100 + 50, 92 - (d.count / max) * 80]);
+    const line = pts.reduce((path, [x, y], i) => {
+      if (!i) return `M${x} ${y}`;
+      const [px, py] = pts[i - 1];
+      return `${path}C${px + 50} ${py} ${x - 50} ${y} ${x} ${y}`;
+    }, "");
+    return `<svg class="spark" viewBox="0 0 ${days.length * 100} 100" preserveAspectRatio="none" role="img" aria-label="So'nggi 7 kundagi javoblar: ${days.map((d) => d.count).join(", ")}">
+        <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".38"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
+        <path class="area" d="${line}L${pts[pts.length - 1][0]} 100L${pts[0][0]} 100Z"/><path class="line" d="${line}"/>
+      </svg>
+      <div class="axis">${days.map((d) => `<span><b>${d.count}</b>${weekday(d.day)}</span>`).join("")}</div>`;
+  }
+
+  /** Share of the week's questions that got an answer. */
+  function ring(days) {
+    const answered = days.reduce((sum, d) => sum + d.count, 0);
+    const all = answered + days.reduce((sum, d) => sum + (d.missed || 0), 0);
+    const percent = all ? Math.round((answered / all) * 100) : null;
+    return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/>${percent ? `<circle class="arc" cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="${percent} 100"/>` : ""}</svg>
+      <strong>${percent === null ? "—" : percent + "%"}</strong></div>`;
+  }
+
+  function status(home) {
+    const [label, idle] = !home.setup.connected ? ["Ulanmagan", true] : home.paused_until ? ["Pauzada", true]
+      : home.mode === "off" ? ["O'chiq", true] : [`Ishlayapti · ${MODE_LABELS[home.mode]}`, false];
+    return `<span class="status ${idle ? "idle" : ""}"><i></i>${label}</span>`;
   }
 
   const STEPS = [
@@ -138,16 +165,33 @@
     badge(home.pending);
     const [title, text] = headline(home);
     const done = STEPS.filter(([key]) => home.setup[key]).length;
-    const action = home.pending ? goButton("inbox", "Javob berish", "")
-      : !home.setup.kb ? goButton("kb", "Bilim bazasini to'ldirish", "") : "";
+    const action = home.pending ? goButton("inbox", "Javob berish")
+      : !home.setup.kb ? goButton("kb", "Bilim bazasini to'ldirish") : "";
     const next = home.next_milestone;
     return `
       <section class="hero">
+        ${status(home)}
         <h2>${esc(title)}</h2>
         <p>${esc(text)}</p>
         ${action}
-        ${weekStrip(home.days)}
       </section>
+      <div class="duo">
+        <div class="kpi"><small>Javob ulushi, 7 kun</small>${ring(home.days)}</div>
+        <div class="kpi"><small>Bugungi javoblar</small><b data-count="${home.today}">${home.today}</b>
+          <small>Kutayotganlar</small><b data-count="${home.pending}">${home.pending}</b></div>
+      </div>
+      <section class="card">
+        <div class="row" style="margin-top:0"><h2>Haftalik faollik</h2><button class="pill" type="button" data-act="go" data-go="stats">Batafsil</button></div>
+        ${trend(home.days)}
+      </section>
+      ${home.waiting && home.waiting.length ? `
+      <h2 class="section-title">Navbatda</h2>
+      <div class="list">${home.waiting.map((w) => `
+        <button class="item" type="button" data-act="go" data-go="inbox">
+          <span class="avatar">${initial(w.who)}</span>
+          <span class="item-main"><span class="who">${esc(w.who || "Mijoz")}</span><small>${esc(w.text)}</small></span>
+          <span class="chip ${w.kind === "question" ? "warn" : "got"}">${w.kind === "question" ? "Savol" : "Qoralama"}</span>
+        </button>`).join("")}</div>` : ""}
       ${done < STEPS.length ? `
       <section class="card">
         <h2>Sozlash: ${done} / ${STEPS.length}</h2>
@@ -954,8 +998,7 @@
   }
   let saved = null;
   try { saved = localStorage.getItem("theme"); } catch (_) { saved = null; }
-  const system = () => tg?.colorScheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  setTheme(saved === "light" || saved === "dark" ? saved : system());
+  setTheme(saved === "light" || saved === "dark" ? saved : "dark");
   $("theme").addEventListener("click", () => {
     haptic("tap");
     const flip = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);

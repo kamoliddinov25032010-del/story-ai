@@ -29,7 +29,7 @@ Telegram Business ulanishi orqali shaxsiy chatlarga egasi yozgan ma'lumot asosid
 - Ma'lumot standart holatda JSON fayllarda saqlanadi (`DATA_FILE`, `assistant.json`). SQL talab qilinmaydi. Ixtiyoriy: `DATABASE_FILE` ni yozsangiz, ma'lumot SQLite bazaga o'tadi va JSON fayllar o'zgarishsiz qoladi. Bitta replica ishlating. Bir `DATA_FILE` ni ikkinchi jarayon ishlatsa, u ishga tushmaydi (`DATA_FILE.lock` qulfi; Windows'da bu tekshiruv yo'q).
 
 ## Mini App
-Telegram ichida ochiladigan panel, yorug' va qorong'i mavzu Telegram'ga mos. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi. Beshta bo'lim:
+Telegram ichida ochiladigan panel: zumrad rangli "liquid glass" dizayn, standart qorong'i mavzu, yorug' mavzu tugma bilan yoqiladi. Bot bilan bir jarayonda ishlaydi va bir xil ma'lumotni o'qiydi. Beshta bo'lim:
 - **Bugun:** sizni nima kutayotgani, 7 kunlik javoblar, sozlash ro'yxati, javob rejimi, 1/3/8 soatlik pauza, tejalgan vaqt va keyingi marra.
 - **Xabarlar:** bot tayyorlagan javoblarni tasdiqlash; kutayotgan mijozga ilovadan javob yozish, tayyor javobni bir bosishda qo'yish, javobni bilim bazasiga eslab qolish.
 - **Mijozlar:** barcha yozganlar, qidiruv, oxirgi yozishma, shaxsiy eslatma, chatda botni 24 soatga jim qilish.
