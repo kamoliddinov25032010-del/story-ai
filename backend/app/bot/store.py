@@ -85,6 +85,7 @@ class Owner:
     photo_off: str = ""
     photo_applied: str = ""
     profile: str = ""  # business profile: education | shop | clinic | salon | other; "" = not chosen yet
+    news_off: bool = False  # the reader switched news announcements off
     greet_new: bool = False  # send a short greeting to a customer who writes for the first time
     greet_lang: str = "uz"  # language of that greeting, the one the owner used when switching it on
     setup_step: int = -1  # -1 = not in the setup wizard; otherwise the question index

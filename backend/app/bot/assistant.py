@@ -324,7 +324,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return [Out(tg, t(lang, "status",
                               connected=t(lang, "yes" if owner.connection_id and owner.can_reply else "no"),
                               mode=t(lang, "mode_" + owner.mode), info=t(lang, "yes" if owner.info else "no"),
-                              plan=PLAN_NAMES[snap["plan"]], used=used["used"], limit=used["limit"]),
+                              plan=PLAN_NAMES[snap["plan"]], used=used["used"], limit=used["limit"])
+                        + await self.status_more(user, lang, snap),
                         buttons=self.status_buttons(owner, lang))]
         if action == "premium":
             return await self.plans_screen(user)
@@ -349,6 +350,8 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
             return []
         prefix, _, value = data.partition(":")
         owner = self.store.owner(tg)
+        if prefix == "nw":
+            return self._flag_admin(news.button(self, tg, lang, value))
         if prefix == "ag":  # the answer to "shall I do this?" from AI ga buyruq
             return self._flag_admin(await self.agent_button(user, value))
         handled = await self.ui_button(user, prefix, value)
@@ -641,6 +644,18 @@ class Assistant(ProfileFeatures, ModerationFeatures, PlanFeatures, MoreFeatures,
         owner.questions = (owner.questions + [{"id": qid, "chat_id": chat_id, "connection_id": connection_id,
                                                "who": who[:40], "text": text[:300]}])[-QUESTIONS_MAX:]
         return qid
+
+    async def status_more(self, user: UserRecord, lang: str, snap: dict) -> str:
+        """The other daily limits, and how long a paid plan still runs."""
+        chat, agent = snap["features"]["chat"], snap["features"]["agent"]
+        text = "\n" + t(lang, "status_limits", chat=chat["used"], chat_limit=chat["limit"],
+                        agent=agent["used"], agent_limit=agent["limit"])
+        sub = await self.services.usage.subscription(user.id)
+        if snap["plan"] != "free" and sub and sub.expires_at:
+            until = sub.expires_at.astimezone(self.local_now().tzinfo)
+            days = max(0, -int((self.now() - sub.expires_at).total_seconds() // 86400))
+            text += "\n" + t(lang, "status_until", date=f"{until:%d.%m.%Y}", days=days)
+        return text
 
     def status_buttons(self, owner: Owner, lang: str) -> list:
         rows = [[(t(lang, "b_mode"), "mm:"), (t(lang, "b_pause_quick"), "pz:1")]]

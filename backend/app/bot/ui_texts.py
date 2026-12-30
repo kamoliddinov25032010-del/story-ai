@@ -294,3 +294,17 @@ ROWS.update({
     "b_profile_inherit": ("↩️ Egasining sohasi", "↩️ Сфера владельца", "↩️ Owner's business type"),
     "group_profile_ask": ("🏷 Bu guruh qaysi soha? Bot shu soha so'zlari bilan javob beradi.", "🏷 Какая это сфера? Бот будет отвечать словами этой сферы.", "🏷 What business is this group? The bot answers in its words."),
 })
+
+ROWS.update({
+    "status_limits": ("AI suhbat: {chat}/{chat_limit}\nAI buyruq: {agent}/{agent_limit}",
+                      "Чат с ИИ: {chat}/{chat_limit}\nКоманды ИИ: {agent}/{agent_limit}",
+                      "AI chat: {chat}/{chat_limit}\nAI commands: {agent}/{agent_limit}"),
+    "status_until": ("Tarif {date} gacha ({days} kun qoldi)", "Тариф до {date} (осталось дней: {days})",
+                     "Plan until {date} ({days} days left)"),
+    "test_confidence": ("AI ishonchi: {percent}%", "Уверенность ИИ: {percent}%", "AI confidence: {percent}%"),
+    "test_why_facts": ("Sabab: javobda ma'lumotingizda yo'q raqam, vaqt, havola yoki va'da bor edi.",
+                       "Причина: в ответе были цифры, время, ссылка или обещание, которых нет в вашем тексте.",
+                       "Reason: the answer had a number, time, link or promise that is not in your text."),
+    "test_why_quality": ("Sabab: javob sifat tekshiruvidan o'tmadi.", "Причина: ответ не прошёл проверку качества.",
+                         "Reason: the answer did not pass the quality check."),
+})

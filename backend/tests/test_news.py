@@ -13,7 +13,8 @@ def test_builtin_video_admin_publishes_and_everyone_gets_it(tmp_path):
     async def go():
         bot, user = await start(tmp_path)
         admin = NS(telegram_id=ADMIN, language_code="uz", is_banned=False)
-        [video] = await bot.on_text(user, MENU["uz"]["news"])
+        video, controls = await bot.on_text(user, MENU["uz"]["news"])
+        assert controls.buttons[-1][0][1] == "nw:off"
         assert video.post["file"] == news.BUILTIN_VIDEO and (news.MEDIA_DIR / video.post["file"]).is_file()
 
         await bot.on_button(admin, "a:news_add")
@@ -23,7 +24,7 @@ def test_builtin_video_admin_publishes_and_everyone_gets_it(tmp_path):
         outs = await bot.on_button(admin, "a:news_send")
         assert OWNER in outs[-1].broadcast[0] and outs[-1].post["text"] == "Yangi narx"
         assert not [o for o in await bot.on_button(admin, "a:news_send") if o.broadcast]  # once
-        assert [o.post["text"] for o in await bot.on_text(user, MENU["uz"]["news"])][-1] == "Yangi narx"
+        assert (await bot.on_text(user, MENU["uz"]["news"]))[-2].post["text"] == "Yangi narx"
 
         refused = await bot.on_button(user, "a:news_del:builtin")  # not an admin
         assert len(news.posts(bot)) == 2 and not refused[0].buttons
@@ -67,3 +68,22 @@ def test_mini_app_news_command_guide_and_scores():
     api.handle("POST", "/api/game/score", {"score": 500}, 6)
     result = api.handle("POST", "/api/game/score", {"score": 100}, 5)[1]
     assert (result["best"], result["rank"], result["players"]) == (300, 2, 2)
+
+
+def test_older_pages_and_switching_announcements_off(tmp_path):
+    async def go():
+        bot, user = await start(tmp_path)
+        bot.store.growth.update(news_seeded=True, news=[
+            {"id": str(n), "kind": "text", "text": f"n{n}", "entities": [], "file_id": "", "at": "2026-12-30"}
+            for n in range(8)])
+        *page, controls = await bot.on_text(user, MENU["uz"]["news"])
+        assert [o.post["text"] for o in page] == ["n3", "n4", "n5", "n6", "n7"]
+        assert controls.buttons[0][0][1] == "nw:5"
+        *older, controls = await bot.on_button(user, "nw:5")
+        assert [o.post["text"] for o in older] == ["n0", "n1", "n2"] and len(controls.buttons) == 1
+        await bot.on_button(user, "nw:off")
+        assert user.telegram_id not in await news.audience(bot)
+        await bot.on_button(user, "nw:on")
+        assert user.telegram_id in await news.audience(bot)
+
+    asyncio.run(go())

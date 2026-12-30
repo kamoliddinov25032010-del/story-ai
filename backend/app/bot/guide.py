@@ -167,7 +167,7 @@ Draft buttons (approve-first mode):
 ⭐ Start — 75 ⭐
 ⭐ Pro — 150 ⭐
 ⭐ Business — 400 ⭐
-Narxlar o'zgarishi mumkin. Sotib olish: /premium. To'lov Telegram Stars bilan, tarif to'lovdan keyin darhol yoqiladi.
+Narxlar o'zgarishi mumkin. Sotib olish: /premium yoki Mini App → Yana → Tariflar. To'lov Telegram Stars bilan, tarif to'lovdan keyin darhol yoqiladi.
 
 Kunlik javob limiti: Bepul 30, Start 150, Pro 500, Business 2000.
 
@@ -182,7 +182,7 @@ Pulni qaytarish yoki to'lov savollari: /paysupport."""),
 ⭐ Start — 75 ⭐
 ⭐ Pro — 150 ⭐
 ⭐ Business — 400 ⭐
-Цены могут меняться. Покупка: /premium. Оплата Telegram Stars, тариф включается сразу после оплаты.
+Цены могут меняться. Покупка: /premium или Mini App → Ещё → Тарифы. Оплата Telegram Stars, тариф включается сразу после оплаты.
 
 Дневной лимит ответов: Бесплатно 30, Start 150, Pro 500, Business 2000.
 
@@ -197,7 +197,7 @@ Pulni qaytarish yoki to'lov savollari: /paysupport."""),
 ⭐ Start — 75 ⭐
 ⭐ Pro — 150 ⭐
 ⭐ Business — 400 ⭐
-Prices may change. Buy with /premium. Paid in Telegram Stars; the plan is switched on right after payment.
+Prices may change. Buy with /premium or in Mini App → More → Plans. Paid in Telegram Stars; the plan is switched on right after payment.
 
 Daily reply limit: Free 30, Start 150, Pro 500, Business 2000.
 
@@ -334,7 +334,7 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 💡 /feedback — taklif yoki xato haqida yozing, administratorga boradi.
 🌐 ⚙️ Til va yordam bo'limida tilni almashtirish.
 
-🔒 Maxfiylik: kiritgan ma'lumotingiz va mijoz xabarlari javob yaratish uchun tanlangan AI xizmatiga yuboriladi. Bot ma'lumotni bitta faylda saqlaydi. Administrator faqat ID, tarif va fikrlaringizni ko'radi."""),
+🔒 Maxfiylik: kiritgan ma'lumotingiz va mijoz xabarlari javob yaratish uchun tanlangan AI xizmatiga yuboriladi. Bot ma'lumotni o'z serverida saqlaydi. Administrator panelida ID, ism, tarif, oxirgi faollik va fikrlaringiz ko'rinadi."""),
         "ru": ("📊 Статистика и прочее", """📊 Статистика:
 ✅ Состояние — подключение, режим, тариф, остаток лимита, вопросы, ждущие ответа.
 🗓 Отчёт за 7 дней — ответы по дням.
@@ -349,7 +349,7 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 💡 /feedback — предложение или ошибка, сообщение уйдёт администратору.
 🌐 Язык — в разделе ⚙️ Язык и помощь.
 
-🔒 Конфиденциальность: введённая вами информация и сообщения клиентов отправляются выбранному сервису ИИ, чтобы составить ответ. Бот хранит данные в одном файле. Администратор видит только ID, тариф и ваши отзывы."""),
+🔒 Конфиденциальность: введённая вами информация и сообщения клиентов отправляются выбранному сервису ИИ, чтобы составить ответ. Бот хранит данные на своём сервере. В панели администратора видны ID, имя, тариф, последняя активность и ваши отзывы."""),
         "en": ("📊 Statistics and extras", """📊 Statistics:
 ✅ Status — connection, mode, plan, remaining limit, questions waiting for an answer.
 🗓 7-day report — replies per day.
@@ -364,7 +364,7 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 💡 /feedback — a suggestion or a bug, it goes to the administrator.
 🌐 Language — in the ⚙️ Language and help section.
 
-🔒 Privacy: the information you enter and customer messages are sent to the AI service you use to write replies. The bot keeps data in one file. The administrator sees only IDs, plans and your feedback."""),
+🔒 Privacy: the information you enter and customer messages are sent to the AI service you use to write replies. The bot keeps data on its own server. The administrator panel shows IDs, names, plans, last activity and your feedback."""),
     },
     "agent": {
         "uz": ("🪄 AI ga buyruq", """Bosh menyudagi tugma. Nima kerakligini oddiy so'z bilan yozasiz, bot o'zi bajaradi.
@@ -405,23 +405,29 @@ Daily limit: Free 10, Start 40, Pro 100, Business 300 commands.
 Group cleaning: only messages the bot has seen, younger than 48 hours; the bot must be an admin."""),
     },
     "news": {
-        "uz": ("📰 Yangiliklar va 📱 Mini App", """📰 Yangiliklar — bosh menyudagi tugma: so'nggi 5 ta e'lon va video.
+        "uz": ("📰 Yangiliklar va 📱 Mini App", """📰 Yangiliklar — bosh menyudagi tugma: so'nggi 5 ta e'lon va video. «Oldingi yangiliklar» bilan eskilarini ko'ring, 🔕 bilan e'lon xabarlarini o'chiring.
 
 📱 Mini App ichida:
+• Javobni sinash — bot mijozga nima deyishini ko'rasiz.
+• Tariflar — limitlar, sotib olish, sinov, promokod.
 • AI ga buyruq — buyruq yozasiz, javob botdagi chatga keladi.
 • Yangiliklar — e'lonlarni o'qish, video va fayllarni chatga yuborish.
 • Qo'llanma — shu bo'limlar.
 • Savol ovchisi — otishma o'yin. Barmoqni suring, o'q o'zi otiladi. «AI» uch tomonga otadi, 🛡 qalqon, 💥 hammasiga javob. Har 3-bosqichda «Katta buyurtma» keladi."""),
-        "ru": ("📰 Новости и 📱 Mini App", """📰 Новости — кнопка в главном меню: последние 5 объявлений и видео.
+        "ru": ("📰 Новости и 📱 Mini App", """📰 Новости — кнопка в главном меню: последние 5 объявлений и видео. Кнопка «Предыдущие новости» показывает старые, 🔕 отключает рассылку.
 
 📱 В Mini App:
+• Проверка ответа — что бот ответит клиенту.
+• Тарифы — лимиты, покупка, пробный период, промокод.
 • Команда для ИИ — пишете команду, ответ приходит в чат с ботом.
 • Новости — читать объявления, получать видео и файлы в чат.
 • Инструкция — эти разделы.
 • Охотник за вопросами — стрелялка. Ведите пальцем, выстрелы идут сами. «AI» стреляет в три стороны, 🛡 щит, 💥 ответ всем. Каждый 3-й уровень — «Большой заказ»."""),
-        "en": ("📰 News and 📱 Mini App", """📰 News — a main menu button: the latest 5 announcements and videos.
+        "en": ("📰 News and 📱 Mini App", """📰 News — a main menu button: the latest 5 announcements and videos. «Older news» shows earlier ones, 🔕 stops the announcement messages.
 
 📱 In the Mini App:
+• Test a reply — see what the bot would tell a customer.
+• Plans — limits, buying, trial, promo code.
 • AI command — type a command, the answer comes to the bot chat.
 • News — read announcements, get videos and files in the chat.
 • Guide — these chapters.

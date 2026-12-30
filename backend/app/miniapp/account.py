@@ -9,19 +9,20 @@ import logging
 from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
-from app.ai.grounding import reply_problem
-from app.bot import profiles
 from app.bot.plans import NAMES, RANK, SOLD, TRIAL_DAYS
-from app.bot.premium import quick_answer
 from app.bot.texts import t
 from app.bot.ui import INFO_LIMITS
-from app.errors import QuotaExceeded
 from app.usage import DEFAULT_LIMITS
 
 log = logging.getLogger("storyai.miniapp")
 QUESTION_MAX = 500
 PREMIUM_DAYS = 30
 PAYLOAD = "sub:"  # the same invoice payload the bot's own buy button uses
+ERRORS = {"no_info": (409, "Avval bilim bazasini to'ldiring"), "quota": (429, "Bugungi javob limiti tugadi"),
+          "ai_down": (502, "AI hozir javob bermadi. Birozdan keyin urinib ko'ring.")}
+WHY = {"unknown": "Bilim bazasida bu savolga yetarli ma'lumot yo'q.",
+       "facts": "Javobda bilim bazasida yo'q raqam, vaqt, havola yoki va'da bor edi.",
+       "quality": "Javob sifat tekshiruvidan o'tmadi."}
 # lowest plan rank that unlocks each feature, matching NEEDS in bot/plans.py
 FEATURES = (("Tayyor javoblar", 1), ("Ish vaqti va javob uslubi", 1), ("Kunlik hisobot", 1),
             ("Profil: ism, bio, rasm", 2), ("Guruhlar va moderatsiya", 3))
@@ -110,36 +111,9 @@ class AccountApi:
         question = body.get("text")
         if not isinstance(question, str) or not question.strip() or len(question) > QUESTION_MAX:
             return 400, {"error": f"Savolni yozing ({QUESTION_MAX} belgigacha)"}
-        question = question.strip()
-        bot = self.assistant
-        owner = bot.store.owner(user.telegram_id)
-        premium = await bot.is_premium(user)
-        if premium:
-            ready = quick_answer(owner, question)
-            if ready:
-                return 200, {"answered": True, "reply": ready, "source": "quick", "confidence": 100}
-        if not owner.info:
-            return 409, {"error": "Avval bilim bazasini to'ldiring"}
-        try:
-            await bot.services.usage.consume(user.id, "reply")
-        except QuotaExceeded:
-            return 429, {"error": "Bugungi javob limiti tugadi"}
-        try:
-            result = (await bot.services.ai.generate_reply(
-                owner.info, [], question, owner.tone if premium else "normal", kind=profiles.kind_of(owner),
-                now=f"{bot.local_now():%A %Y-%m-%d %H:%M}")).data
-        except Exception:
-            await bot.services.usage.refund(user.id, "reply")
-            log.exception("test reply failed user=%s", user.telegram_id)
-            return 502, {"error": "AI hozir javob bermadi. Birozdan keyin urinib ko'ring."}
-        reply = bot._clean(result.reply, question, owner.info) if result.can_answer and result.reply else None
-        blocked = bool(result.can_answer and result.reply and reply is None)
-        why = ""
-        if blocked and reply_problem(result.reply, owner.info):
-            why = "Javobda bilim bazasida yo'q raqam, vaqt, havola yoki va'da bor edi."
-        elif blocked:
-            why = "Javob sifat tekshiruvidan o'tmadi."
-        elif reply is None:
-            why = "Bilim bazasida bu savolga yetarli ma'lumot yo'q."
-        return 200, {"answered": reply is not None, "reply": reply or "", "source": "ai",
-                     "confidence": result.confidence, "why": why}
+        result = await self.assistant.preview_reply(user, question.strip())
+        error = result.get("error")
+        if error:
+            status, message = ERRORS[error]
+            return status, {"error": message}
+        return 200, {**result, "why": WHY.get(result["why"], "")}

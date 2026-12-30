@@ -37,6 +37,11 @@ _ROWS = {
     "saved": ("✅ Yangilik qo'shildi.", "✅ Новость добавлена.", "✅ News added."),
     "confirm": ("Bu yangilik {count} kishiga yuborilsinmi?", "Отправить эту новость {count} пользователям?", "Send this post to {count} people?"),
     "yes": ("✅ Ha, yuborilsin", "✅ Да, отправить", "✅ Yes, send"),
+    "older": ("⬅️ Oldingi yangiliklar", "⬅️ Предыдущие новости", "⬅️ Older news"),
+    "turn_off": ("🔕 Yangilik xabarlarini o'chirish", "🔕 Не присылать новости", "🔕 Stop news messages"),
+    "turn_on": ("🔔 Yangilik xabarlarini yoqish", "🔔 Присылать новости", "🔔 Send me news"),
+    "state_on": ("🔔 Yangi e'lonlar sizga yuboriladi.", "🔔 Новые объявления будут приходить вам.", "🔔 New announcements will be sent to you."),
+    "state_off": ("🔕 E'lonlar yuborilmaydi. Ularni shu bo'limda o'qing.", "🔕 Объявления не приходят. Читайте их в этом разделе.", "🔕 Announcements are not sent. Read them in this section."),
 }
 
 
@@ -65,11 +70,32 @@ def _out(assistant, chat_id: int, post: dict):
     return Out(chat_id, post["text"], post=post)
 
 
-def show(assistant, tg: int, lang: str) -> list:
+def show(assistant, tg: int, lang: str, skip: int = 0) -> list:
+    """SHOWN posts ending `skip` posts before the newest, then the buttons for older ones and announcements."""
     from app.bot.assistant import Out
 
-    latest = posts(assistant)[-SHOWN:]
-    return [_out(assistant, tg, p) for p in latest] or [Out(tg, s(lang, "empty"), menu=lang)]
+    items = posts(assistant)
+    if not items:
+        return [Out(tg, s(lang, "empty"), menu=lang)]
+    end = max(0, len(items) - max(0, skip))
+    page = items[max(0, end - SHOWN):end]
+    return [_out(assistant, tg, p) for p in page] + [controls(assistant, tg, lang, skip + len(page))]
+
+
+def controls(assistant, tg: int, lang: str, shown: int):
+    from app.bot.assistant import Out
+
+    off = assistant.store.owner(tg).news_off
+    rows = [[(s(lang, "older"), f"nw:{shown}")]] if shown < len(posts(assistant)) else []
+    rows.append([(s(lang, "turn_on" if off else "turn_off"), "nw:on" if off else "nw:off")])
+    return Out(tg, s(lang, "state_off" if off else "state_on"), buttons=rows)
+
+
+def button(assistant, tg: int, lang: str, value: str) -> list:
+    if value in ("on", "off"):
+        assistant.store.owner(tg).news_off = value == "off"
+        return [controls(assistant, tg, lang, len(posts(assistant)))]
+    return show(assistant, tg, lang, int(value) if value.isdecimal() else 0)
 
 
 def title(post: dict) -> str:
@@ -105,11 +131,11 @@ def draft_received(assistant, tg: int, lang: str, kind: str, file_id: str, text:
 
 
 async def audience(assistant) -> list[int]:
-    """Everyone who has ever used the bot, except the banned."""
+    """Everyone who has ever used the bot, except the banned and those who switched news off."""
     ids = []
     for telegram_id in list(assistant.store.owners):
         record = await assistant.services.users.get_by_telegram_id(telegram_id)
-        if record and not record.is_banned:
+        if record and not record.is_banned and not assistant.store.owners[telegram_id].news_off:
             ids.append(telegram_id)
     return ids
 

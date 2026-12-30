@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from app.ai.grounding import reply_problem
 from app.bot import profiles
 from app.bot.premium import quick_answer
 from app.bot.texts import PLAN_NAMES, t
@@ -56,35 +57,58 @@ class MoreFeatures:
             rows.append(f"{day:%d.%m}  {'▇' * min(count, 15)} {count}")
         return t(lang, "week", rows="\n".join(rows), total=total)
 
-    async def try_reply(self, user: UserRecord, question: str) -> list:
-        """What a customer would get, shown only to the owner."""
-        from app.bot.assistant import MESSAGE_MAX, Out
+    async def preview_reply(self, user: UserRecord, question: str) -> dict:
+        """What the bot would answer a customer. Nothing is sent or stored; an AI answer uses one reply.
 
-        lang, tg = user.language_code, user.telegram_id
-        owner = self.store.owner(tg)
-        again = [[(t(lang, "b_try_again"), "try:")]]
+        "error" is "no_info" | "quota" | "ai_down", otherwise the answer and why it was held back
+        ("unknown" | "facts" | "quality").
+        """
+        owner = self.store.owner(user.telegram_id)
         premium = await self.is_premium(user)
-        question = question.strip()[:MESSAGE_MAX]
         ready = quick_answer(owner, question) if premium else ""
         if ready:
-            return [Out(tg, t(lang, "test_reply", reply=ready), buttons=again)]
+            return {"answered": True, "reply": ready, "source": "quick", "confidence": 100, "why": ""}
         if not owner.info:
-            return [Out(tg, t(lang, "test_no_info"), menu=lang)]
+            return {"error": "no_info"}
         try:
             await self.services.usage.consume(user.id, "reply")
         except QuotaExceeded:
-            return [Out(tg, t(lang, "quota"))]
+            return {"error": "quota"}
         try:
             result = (await self.services.ai.generate_reply(
-                owner.info, [], question, owner.tone if premium else "normal", kind=profiles.kind_of(owner))).data
+                owner.info, [], question, owner.tone if premium else "normal", kind=profiles.kind_of(owner),
+                now=f"{self.local_now():%A %Y-%m-%d %H:%M}")).data
         except Exception:
             await self.services.usage.refund(user.id, "reply")
-            log.exception("test reply failed owner=%s", tg)
-            return [Out(tg, t(lang, "ai_down"))]
-        reply = self._clean(result.reply or "", question, owner.info) if result.can_answer else None
-        if not reply:
-            return [Out(tg, t(lang, "test_unknown"), buttons=again)]
-        return [Out(tg, t(lang, "test_reply", reply=reply), buttons=again)]
+            log.exception("test reply failed owner=%s", user.telegram_id)
+            return {"error": "ai_down"}
+        offered = result.reply if result.can_answer else ""
+        reply = self._clean(offered, question, owner.info) if offered else None
+        why = ""
+        if reply is None:
+            why = "unknown" if not offered else "facts" if reply_problem(offered, owner.info) else "quality"
+        return {"answered": reply is not None, "reply": reply or "", "source": "ai",
+                "confidence": result.confidence, "why": why}
+
+    async def try_reply(self, user: UserRecord, question: str) -> list:
+        """The bot's own "test" button: the preview, shown only to the owner."""
+        from app.bot.assistant import MESSAGE_MAX, Out
+
+        lang, tg = user.language_code, user.telegram_id
+        again = [[(t(lang, "b_try_again"), "try:")]]
+        result = await self.preview_reply(user, question.strip()[:MESSAGE_MAX])
+        error = result.get("error")
+        if error == "no_info":
+            return [Out(tg, t(lang, "test_no_info"), menu=lang)]
+        if error:
+            return [Out(tg, t(lang, error))]
+        note = ""
+        if result["source"] == "ai":
+            note = "\n\n" + t(lang, "test_confidence", percent=result["confidence"])
+        if not result["answered"]:
+            why = "" if result["why"] == "unknown" else "\n" + t(lang, "test_why_" + result["why"])
+            return [Out(tg, t(lang, "test_unknown") + why, buttons=again)]
+        return [Out(tg, t(lang, "test_reply", reply=result["reply"]) + note, buttons=again)]
 
     # ------------------------------------------------------------ admin messaging
     async def recipients(self) -> list[int]:
