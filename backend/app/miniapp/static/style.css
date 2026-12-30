@@ -338,7 +338,6 @@ h1 { background: linear-gradient(120deg, var(--text) 45%, var(--brand)); -webkit
 .axis { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--muted); }
 .axis b { display: block; color: var(--text); font-size: 12px; }
 
-.tiles { grid-template-columns: repeat(4, 1fr) !important; }
 .features { list-style: none; padding: 0; margin: 10px 0 14px; font-size: 14px; }
 .features li { padding: 3px 0 3px 24px; position: relative; }
 .features li::before { content: "✓"; position: absolute; left: 0; color: var(--brand); font-weight: 700; }
@@ -360,7 +359,7 @@ h1 { background: linear-gradient(120deg, var(--text) 45%, var(--brand)); -webkit
 .post-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
 .guide summary { cursor: pointer; font-weight: 650; }
 .guide p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px; font-size: 14px; }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
 .tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 
 /* ---------------------------------------------------------------- game */
@@ -380,3 +379,53 @@ h1 { background: linear-gradient(120deg, var(--text) 45%, var(--brand)); -webkit
 .game-card .btn { margin-top: 12px; background: linear-gradient(135deg, #047857, #0f766e); color: #fff; }
 .game-card .hint { color: #8fb3a6; }
 .game-final { font-size: 44px !important; font-weight: 800; }
+
+/* ---------------------------------------------------------------- motion */
+h1.swap { animation: title-in .5s var(--spring); }
+@keyframes title-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* a light that runs round the edge of the lit pane */
+@property --turn { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.hero::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: conic-gradient(from var(--turn), transparent 65%, var(--brand), transparent 95%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: turn 4s linear infinite; }
+@keyframes turn { to { --turn: 360deg; } }
+
+.btn.primary::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); animation: glint 3.6s ease-in-out infinite; }
+@keyframes glint { 0%, 55% { left: -60%; } 90%, 100% { left: 130%; } }
+
+.progress i { position: relative; overflow: hidden; }
+.progress i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+  transform: translateX(-100%); animation: flow 2.2s linear infinite; }
+@keyframes flow { to { transform: translateX(100%); } }
+
+.status:not(.idle) i { animation: beat 1.6s ease-out infinite; }
+@keyframes beat { from { box-shadow: 0 0 0 0 var(--brand); } to { box-shadow: 0 0 0 8px transparent; } }
+
+/* rows, chips and bubbles arrive one after another */
+.view.enter .item, .view.enter .steps li, .view.enter .tiles button { animation: row-in .5s var(--spring) backwards; }
+.view.enter :is(.item, .steps li, .tiles button):nth-child(2) { animation-delay: 90ms; }
+.view.enter :is(.item, .steps li, .tiles button):nth-child(3) { animation-delay: 180ms; }
+.view.enter :is(.item, .steps li, .tiles button):nth-child(4) { animation-delay: 270ms; }
+.view.enter :is(.item, .steps li, .tiles button):nth-child(n+5) { animation-delay: 360ms; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-24px); } }
+.view.enter .chip { animation: chip-in .5s var(--spring) .25s backwards; }
+@keyframes chip-in { from { transform: scale(0); } }
+.view.enter .bubble.them, .sheet.open .bubble.them { animation: from-left .45s var(--spring) backwards; }
+.view.enter .bubble.me, .sheet.open .bubble.me { animation: from-right .45s var(--spring) backwards; }
+@keyframes from-left { from { opacity: 0; transform: translateX(-30px) scale(.9); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(30px) scale(.9); } }
+
+.tiles button { transition: transform .25s var(--spring); }
+.tiles button:active { transform: scale(.9) rotate(-3deg); }
+.tiles button span { font-size: 20px; animation: bob 2.8s ease-in-out infinite; }
+.tiles button:nth-child(2) span { animation-delay: .35s; }
+.tiles button:nth-child(3) span { animation-delay: .7s; }
+.tiles button:nth-child(4) span { animation-delay: 1.05s; }
+.kpi, .figure { transition: transform .3s var(--spring); }
+.kpi:active, .figure:active { transform: scale(.95) rotate(1.5deg); }
+.tabs button.active svg { filter: drop-shadow(0 0 6px var(--glow)); }
+.avatar { animation: halo 3s ease-in-out infinite; }
+@keyframes halo { 50% { box-shadow: 0 0 0 4px var(--brand-soft); } }

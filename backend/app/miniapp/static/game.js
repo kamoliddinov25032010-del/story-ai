@@ -229,6 +229,26 @@
       return fill;
     }
 
+    /** Qishki o'yin: pastda archalar */
+    function firs() {
+      ctx.fillStyle = "rgba(23,165,108,.35)";
+      for (let i = 0, x = 14; x < W; i++, x += 46) {
+        const h = 46 + ((i * 37) % 60);
+        for (let k = 0; k < 3; k++) {
+          const top = H - 26 - h + k * h * 0.22, half = 10 + k * 7;
+          ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, top + h * 0.5); ctx.lineTo(x - half, top + h * 0.5); ctx.fill();
+        }
+      }
+    }
+
+    function santaHat(x, y) {
+      ctx.fillStyle = "#e11d48";
+      ctx.beginPath(); ctx.moveTo(x - 17, y - 14); ctx.quadraticCurveTo(x, y - 48, x + 22, y - 30); ctx.lineTo(x + 15, y - 14); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(x - 19, y - 17, 37, 6);
+      ctx.beginPath(); ctx.arc(x + 22, y - 30, 5, 0, Math.PI * 2); ctx.fill();
+    }
+
     function draw() {
       const sky = ctx.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, "#030a08"); sky.addColorStop(1, "#0b3a2c");
@@ -238,8 +258,15 @@
       ctx.save();
       if (g.shake) ctx.translate(rand(-5, 5), rand(-5, 5));
       ctx.fillStyle = "#99f6d4";
-      for (const s of g.stars) { ctx.globalAlpha = s.s / 3; ctx.fillRect(s.x, s.y, s.s, s.s); }
+      const winter = Boolean(window.NewYear?.active());
+      if (winter) ctx.fillStyle = "#fff";
+      for (const s of g.stars) {
+        ctx.globalAlpha = s.s / 3;
+        if (winter) { ctx.beginPath(); ctx.arc(s.x, s.y, s.s * 1.3, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(s.x, s.y, s.s, s.s);
+      }
       ctx.globalAlpha = 1;
+      if (winter) firs();
       ctx.fillStyle = "rgba(251,113,133,.45)";
       ctx.fillRect(0, H - 26, W, 2);
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -277,6 +304,7 @@
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#fff";
         ctx.beginPath(); ctx.moveTo(g.x, y - 12); ctx.lineTo(g.x + 10, y + 9); ctx.lineTo(g.x, y + 4); ctx.lineTo(g.x - 10, y + 9); ctx.fill();
+        if (window.NewYear?.active()) santaHat(g.x, y);
         if (g.shield > 0) { ctx.strokeStyle = "#6ee7b7"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(g.x, y, 31, 0, Math.PI * 2); ctx.stroke(); }
       }
       for (const b of g.bits) { ctx.globalAlpha = Math.min(1, b.life * 2); ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, 4, 4); }

@@ -60,6 +60,7 @@
     toastEl.textContent = message;
     toastEl.className = "toast show" + (ok ? "" : " bad");
     haptic(ok ? "success" : "error");
+    if (ok) window.NewYear?.burst(innerWidth / 2, innerHeight - 130, 24);
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { toastEl.className = "toast"; }, ok ? 2200 : 4000);
   }
@@ -95,7 +96,7 @@
   const forget = (prefix) => { for (const key of unsaved.keys()) if (key.startsWith(prefix)) unsaved.delete(key); };
 
   function restore(root) {
-    root.querySelectorAll("form textarea, form input:not([type=checkbox])").forEach((t) => {
+    root.querySelectorAll("form textarea, form select, form input:not([type=checkbox])").forEach((t) => {
       if (unsaved.has(keyOf(t))) t.value = unsaved.get(keyOf(t));
     });
     root.querySelectorAll("textarea").forEach(grow);
@@ -175,6 +176,7 @@
         <p>${esc(text)}</p>
         ${action}
       </section>
+      ${window.NewYear?.banner() || ""}
       <div class="duo">
         <div class="kpi"><small>Javob ulushi, 7 kun</small>${ring(home.days)}</div>
         <div class="kpi"><small>Bugungi javoblar</small><b data-count="${home.today}">${home.today}</b>
@@ -687,9 +689,16 @@
     const dir = Math.sign(order.indexOf(tabOf(name)) - order.indexOf(tabOf(current))) || (isSub(name) ? 1 : 0);
     const mine = ++ticket;
     const top = view.scrollTop;
+    const same = current === name;
     current = name;
     const [render, title] = screens[name];
-    $("title").textContent = title;
+    const heading = $("title");
+    if (heading.textContent !== title) {
+      heading.textContent = title;
+      heading.classList.remove("swap");
+      void heading.offsetWidth; // animatsiya qaytadan boshlansin
+      heading.classList.add("swap");
+    }
     $("back").hidden = !isSub(name);
     if (tg && tg.BackButton) isSub(name) || openChat ? tg.BackButton.show() : tg.BackButton.hide();
     tabs.style.setProperty("--at", order.indexOf(tabOf(name)));
@@ -709,11 +718,18 @@
       return;
     }
     if (mine !== ticket) return; // boshqa bo'limga o'tib ketilgan
+    // javob kutilayotganda yozilgan qidiruv ham saqlanadi
+    const query = quiet && same ? view.querySelector("#search")?.value : "";
     view.style.setProperty("--dir", dir);
     view.classList.toggle("enter", !quiet);
     view.innerHTML = html;
     [...view.children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 6)));
     restore(view);
+    const search = view.querySelector("#search");
+    if (query && search) {
+      search.value = query;
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     const info = view.querySelector('[name="info"]');
     if (info) updateInfo(info);
     if (!quiet) countUp();

@@ -35,6 +35,7 @@ Telegram ichida ochiladigan panel: zumrad rangli "liquid glass" dizayn, standart
 - **Mijozlar:** barcha yozganlar, qidiruv, oxirgi yozishma, shaxsiy eslatma, chatda botni 24 soatga jim qilish.
 - **Bilim:** biznes ma'lumoti, shablonlar, takrorlanuvchi savollar, tayyor javoblar (qo'shish pullik tarifda).
 - **Yana:** javobni sinash, tarif (limitlar, sotib olish, sinov muddati, promokod), statistika, ish vaqti, guruhlar, kunlik post, tariflar.
+- **Yangi yil bezaklari** (1-dekabr – 14-yanvar, o'zi yoqiladi va o'chadi): qor, girlyanda, archalar, sanoq, salyut va o'yinda qishki ko'rinish. Yuqoridagi 🎄 tugmasi bilan o'chirish mumkin.
 - Menyuda 📱 Mini App tugmasi: `.env` ga `MINIAPP_URL=https://<domen>/` yozing (faqat HTTPS). Bo'lmasa tugma chiqmaydi.
 - Yoqish: `.env` ga `MINIAPP_PORT=8080` yozing (`MINIAPP_HOST` standart `0.0.0.0`). Server o'zi HTTPS qilmaydi: uni faqat HTTPS domen (reverse proxy yoki Railway domeni) orqali tashqariga chiqaring, portni to'g'ridan-to'g'ri ochiq qoldirmang.
 - Admin panel (tugmalar): 🟢 Faol foydalanuvchilar (so'nggi 7 kun), sahifalangan foydalanuvchilar ro'yxati (oxirgi faollik bo'yicha), har bir foydalanuvchi kartasida oxirgi faollik, statistikada faollar soni.

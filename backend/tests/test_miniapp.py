@@ -236,6 +236,8 @@ class ServerTests(unittest.TestCase):
     def test_script_and_style_are_served(self):
         self.assertEqual(self.request("GET", "/app.js")[0], 200)
         self.assertEqual(self.request("GET", "/style.css")[0], 200)
+        self.assertEqual(self.request("GET", "/newyear.css")[0], 200)
+        self.assertEqual(self.request("GET", "/newyear.js")[0], 200)
 
     def test_path_traversal_is_blocked(self):
         status, _, _ = self.request("GET", "/../api.py")
