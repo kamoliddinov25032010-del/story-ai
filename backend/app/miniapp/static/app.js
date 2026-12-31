@@ -447,8 +447,18 @@
     ["tariffs", "Tariflar", "Narxlar va imkoniyatlar", ICONS.star],
   ];
 
+  const PALETTES = [["emerald", "Zumrad", "#10b981"], ["violet", "Binafsha", "#7c5cff"], ["sunset", "Quyosh", "#f76707"],
+    ["ocean", "Okean", "#0b7bd1"], ["ruby", "Yoqut", "#d6336c"], ["midnight", "Kumush", "#64748b"]];
+  const currentPalette = () => document.documentElement.dataset.palette || "emerald";
+
   async function renderMore() {
-    return `<div class="list">${MORE.map(([to, name, text, path]) => `
+    return `<section class="card palette-card"><h2>Mavzu rangi</h2><p class="hint">Ilova rangini tanlang. Tanlov saqlanadi.</p>
+      <div class="swatches" role="group" aria-label="Mavzu rangi">${PALETTES.map(([id, name, c]) => `
+        <button type="button" class="swatch" data-act="palette" data-palette="${id}" aria-pressed="${currentPalette() === id}" style="--c:${c}">
+          <i></i><span>${name}</span>
+        </button>`).join("")}</div>
+    </section>
+    <div class="list">${MORE.map(([to, name, text, path]) => `
       <button class="item" type="button" data-act="go" data-go="${to}">
         <span class="icon-tile">${icon(path)}</span>
         <span class="item-main"><span class="who">${name}</span><small>${text}</small></span>
@@ -799,6 +809,7 @@
 
   const LOCAL = {
     retry: () => show(current),
+    palette: (el) => { haptic("tap"); setPalette(el.dataset.palette, true); },
     play: (el) => play(Number(el.dataset.best) || 0),
     "to-chat": () => tg.close(),
     // To'lov faqat botda: Mini App faqat bot havolasini ochadi
@@ -1084,6 +1095,31 @@
     } catch (_) { /* eski Telegram versiyalari */ }
     if (remember) try { localStorage.setItem("theme", theme); } catch (_) { /* saqlanmasa ham ishlaydi */ }
   }
+  // Rang palitrasi (zumrad, binafsha, quyosh, okean, yoqut, kumush)
+  const PALETTE_IDS = ["emerald", "violet", "sunset", "ocean", "ruby", "midnight"];
+  function setPalette(id, remember) {
+    const next = PALETTE_IDS.includes(id) ? id : "emerald";
+    document.documentElement.dataset.palette = next;
+    document.querySelectorAll(".swatch").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.palette === next)));
+    if (remember) try { localStorage.setItem("palette", next); } catch (_) { /* saqlanmasa ham ishlaydi */ }
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    try { tg?.setHeaderColor?.(bg); tg?.setBackgroundColor?.(bg); } catch (_) { /* eski Telegram versiyalari */ }
+  }
+  let savedPalette = null;
+  try { savedPalette = localStorage.getItem("palette"); } catch (_) { savedPalette = null; }
+  setPalette(savedPalette, false);
+
+  // Shisha effekti: yorug'lik nuqtasi barmoq turgan joyga ergashadi
+  const GLASS = ".btn, .card, .tiles button, .item";
+  const aim = (e) => {
+    const el = e.target.closest?.(GLASS);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+    el.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+  };
+  document.addEventListener("pointerdown", aim, { passive: true });
+
   let saved = null;
   try { saved = localStorage.getItem("theme"); } catch (_) { saved = null; }
   setTheme(saved === "light" || saved === "dark" ? saved : "dark");

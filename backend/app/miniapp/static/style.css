@@ -281,8 +281,8 @@ html::before { content: ""; position: fixed; inset: 0; pointer-events: none;
   background-size: 44px 44px; -webkit-mask-image: linear-gradient(#000, transparent 85%); mask-image: linear-gradient(#000, transparent 85%); }
 body::before, body::after { content: ""; position: fixed; z-index: -1; width: 300px; height: 300px; pointer-events: none; filter: blur(30px);
   border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; will-change: transform; animation: liquid 14s ease-in-out infinite alternate; }
-body::before { top: 60px; left: -150px; background: radial-gradient(closest-side, rgba(16, 185, 129, .35), transparent); }
-body::after { bottom: 20px; right: -140px; background: radial-gradient(closest-side, rgba(20, 184, 166, .3), transparent); animation-duration: 18s; animation-direction: alternate-reverse; }
+body::before { top: 60px; left: -150px; }
+body::after { bottom: 20px; right: -140px; animation-duration: 18s; animation-direction: alternate-reverse; }
 @keyframes liquid { to { transform: translate(40px, 50px) rotate(70deg) scale(1.2); } }
 
 /* one glass recipe: tinted pane, bright upper edge, soft depth */
@@ -439,3 +439,182 @@ html, body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibi
 .indicator, .tabs { will-change: transform; }
 .hero::before, .skeleton { will-change: transform; }
 .tabs button.active { text-shadow: 0 0 14px var(--glow); }
+
+/* ---------------------------------------------------------------- ranglar (palitralar) */
+/* emerald asosiy (style.css:root). Qolganlari data-palette bilan tanlanadi. */
+:root[data-palette="violet"] {
+  --bg: #f1edff;
+  --brand: #6d4cff;
+  --brand-ink: #ffffff;
+  --brand-soft: rgba(109,76,255,.14);
+  --grad: linear-gradient(135deg,#7c5cff,#c04bd9);
+  --glow: rgba(124,92,255,.36);
+  --grid: rgba(80,50,180,.07);
+  --ok: #6d4cff;
+}
+:root[data-palette="violet"][data-theme="dark"] {
+  --bg: #070413;
+  --brand: #b9a2ff;
+  --brand-ink: #14072e;
+  --brand-soft: rgba(185,162,255,.16);
+  --grad: linear-gradient(135deg,#d2c2ff,#8f6bff 55%,#e07bff);
+  --glow: rgba(160,120,255,.42);
+  --grid: rgba(185,162,255,.06);
+  --ok: #c7b5ff;
+  --surface: rgba(190,170,255,.06);
+  --sunken: rgba(185,162,255,.08);
+  --line: rgba(185,162,255,.14);
+  --edge: rgba(225,215,255,.2);
+  --text: #f3eeff;
+  --muted: #a79cc9;
+}
+:root[data-palette="sunset"] {
+  --bg: #fff3ea;
+  --brand: #e8590c;
+  --brand-ink: #ffffff;
+  --brand-soft: rgba(232,89,12,.14);
+  --grad: linear-gradient(135deg,#f76707,#e8590c 55%,#d6336c);
+  --glow: rgba(247,103,7,.36);
+  --grid: rgba(200,80,20,.07);
+  --ok: #e8590c;
+}
+:root[data-palette="sunset"][data-theme="dark"] {
+  --bg: #140803;
+  --brand: #ffb86b;
+  --brand-ink: #2a1200;
+  --brand-soft: rgba(255,184,107,.16);
+  --grad: linear-gradient(135deg,#ffd43b,#ff922b 50%,#ff6b6b);
+  --glow: rgba(255,146,43,.4);
+  --grid: rgba(255,184,107,.06);
+  --ok: #ffcf8a;
+  --surface: rgba(255,190,120,.06);
+  --sunken: rgba(255,184,107,.08);
+  --line: rgba(255,184,107,.14);
+  --edge: rgba(255,230,200,.2);
+  --text: #fff4ea;
+  --muted: #c9a58a;
+}
+:root[data-palette="ocean"] {
+  --bg: #e9f5ff;
+  --brand: #0b7bd1;
+  --brand-ink: #ffffff;
+  --brand-soft: rgba(11,123,209,.14);
+  --grad: linear-gradient(135deg,#0b7bd1,#0fb5c7);
+  --glow: rgba(11,123,209,.34);
+  --grid: rgba(11,100,170,.07);
+  --ok: #0b7bd1;
+}
+:root[data-palette="ocean"][data-theme="dark"] {
+  --bg: #030b14;
+  --brand: #6ccfff;
+  --brand-ink: #031a2a;
+  --brand-soft: rgba(108,207,255,.15);
+  --grad: linear-gradient(135deg,#9be3ff,#2aa7ff 55%,#2ee6d6);
+  --glow: rgba(42,167,255,.4);
+  --grid: rgba(108,207,255,.06);
+  --ok: #9be3ff;
+  --surface: rgba(120,210,255,.06);
+  --sunken: rgba(108,207,255,.08);
+  --line: rgba(108,207,255,.14);
+  --edge: rgba(210,240,255,.2);
+  --text: #eaf7ff;
+  --muted: #8fb0c4;
+}
+:root[data-palette="ruby"] {
+  --bg: #fff0f4;
+  --brand: #c81e4b;
+  --brand-ink: #ffffff;
+  --brand-soft: rgba(200,30,75,.13);
+  --grad: linear-gradient(135deg,#d6336c,#c2255c 60%,#9c36b5);
+  --glow: rgba(214,51,108,.34);
+  --grid: rgba(170,20,60,.07);
+  --ok: #c81e4b;
+}
+:root[data-palette="ruby"][data-theme="dark"] {
+  --bg: #120207;
+  --brand: #ff7aa2;
+  --brand-ink: #2b0412;
+  --brand-soft: rgba(255,122,162,.15);
+  --grad: linear-gradient(135deg,#ffa3bf,#ff4d7d 55%,#c77dff);
+  --glow: rgba(255,77,125,.4);
+  --grid: rgba(255,122,162,.06);
+  --ok: #ffb3c8;
+  --surface: rgba(255,140,170,.06);
+  --sunken: rgba(255,122,162,.08);
+  --line: rgba(255,122,162,.14);
+  --edge: rgba(255,225,235,.2);
+  --text: #fff0f5;
+  --muted: #c99aa8;
+}
+:root[data-palette="midnight"] {
+  --bg: #eef2f7;
+  --brand: #334155;
+  --brand-ink: #ffffff;
+  --brand-soft: rgba(51,65,85,.13);
+  --grad: linear-gradient(135deg,#475569,#1e293b);
+  --glow: rgba(51,65,85,.3);
+  --grid: rgba(30,41,59,.06);
+  --ok: #334155;
+}
+:root[data-palette="midnight"][data-theme="dark"] {
+  --bg: #05070b;
+  --brand: #e2e8f0;
+  --brand-ink: #0b1120;
+  --brand-soft: rgba(226,232,240,.13);
+  --grad: linear-gradient(135deg,#ffffff,#cbd5e1 55%,#94a3b8);
+  --glow: rgba(226,232,240,.3);
+  --grid: rgba(226,232,240,.05);
+  --ok: #e2e8f0;
+  --surface: rgba(226,232,240,.05);
+  --sunken: rgba(226,232,240,.07);
+  --line: rgba(226,232,240,.12);
+  --edge: rgba(255,255,255,.18);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+}
+
+/* ---------------------------------------------------------------- liquid glass */
+/* Shisha qatlam: yarim shaffof, orqasini xiralashtiradi, chekkasi yorug'likni ushlaydi */
+.card, .figure, .list, .tiles button, .hero, .kpi {
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid transparent;
+  background:
+    linear-gradient(160deg, var(--brand-soft), transparent 46%) padding-box,
+    linear-gradient(150deg, var(--edge), var(--line) 40%, transparent 68%, var(--line)) border-box,
+    var(--surface) padding-box;
+}
+.btn:not(.primary):not(.quiet), .pill, .icon-btn, .swatch {
+  -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+}
+
+/* Asosiy tugma: rangli shisha, ichki yorug'lik va pastki soya */
+.btn.primary {
+  border: 1px solid color-mix(in srgb, #fff 32%, transparent);
+  background: var(--grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -12px 18px -14px rgba(0, 0, 0, .4), 0 14px 28px -14px var(--glow);
+}
+/* Yorug'lik nuqtasi barmoq turgan joyda: --mx / --my app.js'dan keladi */
+.btn.primary::before, .card::before, .tiles button::before, .item::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(120% 90% at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .34), transparent 55%);
+  transition: opacity .35s var(--ease);
+}
+.btn.primary:active::before, .card:active::before, .tiles button:active::before, .item:active::before { opacity: 1; }
+.btn.primary:active { transform: scale(.965); }
+.card, .tiles button { position: relative; }
+.item::before { border-radius: 16px; }
+
+/* Rang tanlagich: har palitra bir doira */
+.palette-card { margin-bottom: 14px; }
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surface); box-shadow: inset 0 1px 0 var(--edge); font-size: 12px; font-weight: 600; color: var(--muted); transition: transform .3s var(--spring), outline-color .2s; }
+.swatch:active { transform: scale(.94); }
+.swatch i { width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .85), transparent 42%), var(--c);
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, .18), 0 10px 20px -10px var(--c); }
+.swatch[aria-pressed="true"] { color: var(--text); outline: 2px solid var(--brand); outline-offset: 2px; }
+.swatch[aria-pressed="true"] i { transform: scale(1.08); }
+
+/* Orqa fon bloblari endi tanlangan rangga ergashadi */
+body::before { background: radial-gradient(closest-side, var(--glow), transparent) !important; }
+body::after { background: radial-gradient(closest-side, var(--brand-soft), transparent) !important; }
