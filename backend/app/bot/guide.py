@@ -282,7 +282,7 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 
 • ⏳ Sovib qolgan mijozlar — narx so'ragan va 48 soat javob olmagan mijoz uchun bot follow-up matni taklif qiladi. Matnni o'zingiz nusxalab yuborasiz, bot mijozga o'zi yozmaydi.
 
-• 📚 Tayyor shablonlar — bilim bo'limidagi «📚 Tayyor shablonlar» tugmasi: kurs, go'zallik salon, do'kon yoki klinika uchun tayyor matn. Shablon faqat bilim bazangiz bo'sh bo'lganda qo'shiladi.
+• 📚 Tayyor shablonlar — bilim bo'limidagi «📚 Tayyor shablonlar» tugmasi: kurs, go'zallik salon, do'kon, klinika, restoran yoki ustaxona uchun tayyor matn. Shablon faqat bilim bazangiz bo'sh bo'lganda qo'shiladi.
 
 • 🎉 Yutuqlar — 10, 50, 100, 500, 1000 va 5000 ta javobda bot tabriklaydi va tejalgan vaqtni aytadi.
 
@@ -312,7 +312,7 @@ The bot must be a group admin (to delete messages, restrict users and pin)."""),
 
 • ⏳ Cooling leads — when a customer asked about the price and got no answer for 48 hours, the bot suggests a follow-up text. You copy and send it yourself; the bot never writes to the customer on its own.
 
-• 📚 Ready-made templates — the «📚 Ready-made templates» button in Knowledge: texts for a course, salon, shop or clinic. A template is added only when the knowledge base is empty.
+• 📚 Ready-made templates — the «📚 Ready-made templates» button in Knowledge: texts for a course, salon, shop, clinic, restaurant or repair shop. A template is added only when the knowledge base is empty.
 
 • 🔎 Inline answers — in any chat, type the bot's name and a keyword (for example «@bot price») and your ready-made answers appear. This is Telegram's own inline mode, so it works by typing. Inline mode must be enabled in BotFather.
 

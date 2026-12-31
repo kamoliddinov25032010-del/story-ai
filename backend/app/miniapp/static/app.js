@@ -564,6 +564,7 @@
         ${meterRow("AI suhbat", a.usage.chat)}
         ${meterRow("AI buyruq", a.usage.agent)}
       </section>
+      <p class="hint">To'lov faqat botda: «Tariflar» bo'limidan sotib olinadi.</p>
       ${a.plans.map((p) => `
       <article class="card plan ${p.current ? "current" : ""}">
         <div class="row" style="margin-top:0"><h2>${esc(p.name)}</h2><span class="price">${esc(p.price)} ⭐<small> / ${esc(a.days)} kun</small></span></div>
@@ -572,8 +573,13 @@
           <li>Kuniga ${esc(p.chats)} ta AI suhbat, ${esc(p.commands)} ta buyruq</li>
           ${p.features.map((f) => `<li class="${f.on ? "" : "off"}">${esc(f.name)}</li>`).join("")}
         </ul>
-        ${p.available ? `<button class="btn primary wide" type="button" data-act="buy" data-plan="${esc(p.id)}">${p.current ? "Uzaytirish" : "Sotib olish"}</button>` : ""}
+        ${p.available && a.bot_link ? `<button class="btn primary wide" type="button" data-act="open-bot" data-url="${esc(a.bot_link)}">${p.current ? "Botda uzaytirish" : "Botda sotib olish"}</button>` : ""}
       </article>`).join("")}
+      <section class="card">
+        <h2>Do'st taklif qiling</h2>
+        <p>Do'stingiz botga birinchi marta to'lov qilsa, sizga ${esc(a.invite.days)} kun qo'shiladi. Hozircha taklif qilganlar: ${esc(a.invite.friends)}.</p>
+        ${a.invite.link ? `<div class="row end"><button class="btn primary" type="button" data-act="copy-invite" data-url="${esc(a.invite.link)}">Havolani nusxalash</button></div>` : ""}
+      </section>
       <section class="card">
         <h2>Promokod</h2>
         <form data-form="promo">
@@ -795,6 +801,9 @@
     retry: () => show(current),
     play: (el) => play(Number(el.dataset.best) || 0),
     "to-chat": () => tg.close(),
+    // To'lov faqat botda: Mini App faqat bot havolasini ochadi
+    "open-bot": (el) => (tg && tg.openTelegramLink ? tg.openTelegramLink(el.dataset.url) : window.open(el.dataset.url, "_blank")),
+    "copy-invite": (el) => copy(el.dataset.url, "Taklif havolasi nusxalandi"),
     go: (el) => { closeSheet(); show(el.dataset.go); },
     close: closeSheet,
     bar: (el) => toast(el.dataset.text),
@@ -823,16 +832,6 @@
   };
 
   const REMOTE = {
-    async buy(el) {
-      const { link } = await api("POST", "/account/buy", { plan: el.dataset.plan });
-      if (!tg || !tg.openInvoice) throw new Error("Telegram ilovasini yangilang yoki botdagi Tariflar tugmasidan foydalaning");
-      await new Promise((done) => tg.openInvoice(link, (status) => {
-        if (status === "paid") toast("To'lov qabul qilindi");
-        else if (status === "failed") toast("To'lov amalga oshmadi", false);
-        done();
-      }));
-      await new Promise((done) => setTimeout(done, 1500)); // bot to'lov xabarini qayta ishlab ulgursin
-    },
     async trial() {
       await api("POST", "/account/trial", {});
       toast("Sinov muddati yoqildi");

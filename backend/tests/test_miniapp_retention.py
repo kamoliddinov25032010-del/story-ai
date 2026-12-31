@@ -23,7 +23,7 @@ class RetentionApiTests(unittest.TestCase):
     def test_templates_fill_an_empty_base_once(self):
         _, body = self.api.handle("GET", "/api/templates", {}, 7)
         self.assertFalse(body["busy"])
-        self.assertEqual([i["key"] for i in body["items"]], ["1", "2", "3", "4"])
+        self.assertEqual([i["key"] for i in body["items"]], ["1", "2", "3", "4", "5", "6"])
         status, _ = self.api.handle("POST", "/api/templates/1", {}, 7)
         self.assertEqual(status, 200)
         self.assertIn("Ingliz tili kursi", self.store.owner(7).info)

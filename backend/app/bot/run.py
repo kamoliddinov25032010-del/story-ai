@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
-from aiogram.types import BotCommand, LabeledPrice, MenuButtonCommands
+from aiogram.types import BotCommand, MenuButtonCommands
 
 from app.bot import news, subscribe
 from app.bot.assistant import Assistant, Out
@@ -28,7 +28,7 @@ from app.bot.ui import INFO_LIMITS
 from app.config import Settings, load_dotenv
 from app.db import Database
 from app.container import build_services
-from app.miniapp.account import PAYLOAD, PREMIUM_DAYS, AccountApi
+from app.miniapp.account import AccountApi
 from app.miniapp.api import MiniApi
 from app.miniapp.server import start as start_miniapp
 from app.singleton import single_instance_lock
@@ -150,12 +150,7 @@ async def main() -> None:
 
             return asyncio.run_coroutine_threadsafe(look_up(), loop).result(timeout=60)
 
-        async def invoice(uid: int, lang: str, plan: str, stars: int) -> str:
-            return await bot.create_invoice_link(
-                title=NAMES[plan], description=t(lang, "invoice", days=PREMIUM_DAYS), payload=PAYLOAD + plan,
-                currency="XTR", provider_token="", prices=[LabeledPrice(label=NAMES[plan], amount=stars)])
-
-        account = AccountApi(assistant, invoice,
+        account = AccountApi(assistant,
                              lambda coro: asyncio.run_coroutine_threadsafe(coro, loop).result(timeout=90))
         start_miniapp(MiniApi(store, prices, runner=on_loop,
                               sender=assistant.send_draft, deliver=deliver, replier=assistant.answer_question,

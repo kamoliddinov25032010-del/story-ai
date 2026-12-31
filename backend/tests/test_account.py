@@ -15,10 +15,7 @@ run = asyncio.run
 async def make(tmp_path, replies=()):
     bot, _ = await setup(tmp_path, list(replies))
 
-    async def invoice(uid, lang, plan, stars):
-        return f"https://t.me/$inv-{plan}-{stars}"
-
-    return bot, AccountApi(bot, invoice, run=None)
+    return bot, AccountApi(bot, run=None)
 
 
 def test_status_trial_and_buy(tmp_path):
@@ -31,10 +28,9 @@ def test_status_trial_and_buy(tmp_path):
         assert (await api.dispatch("POST", "/api/account/trial", {}, OWNER))[0] == 409
         _, after = await api.dispatch("GET", "/api/account", {}, OWNER)
         assert after["plan"] == "plus" and after["days_left"] == 3 and not after["trial"]
-        assert (await api.dispatch("POST", "/api/account/buy", {"plan": "start"}, OWNER))[0] == 409
-        _, bought = await api.dispatch("POST", "/api/account/buy", {"plan": "business"}, OWNER)
-        assert bought["link"].endswith("business-400")
-        assert (await api.dispatch("POST", "/api/account/buy", {"plan": "pro"}, OWNER))[0] == 400
+        # payments are bot-only: the Mini App has no buy route any more
+        assert (await api.dispatch("POST", "/api/account/buy", {"plan": "business"}, OWNER))[0] == 404
+        assert after["invite"]["days"] == 7 and after["invite"]["friends"] == 0
         assert (await api.dispatch("POST", "/api/account/promo", {"code": "NOPE"}, OWNER))[0] == 409
         assert (await api.dispatch("GET", "/api/account", {}, 999999))[0] == 409
 

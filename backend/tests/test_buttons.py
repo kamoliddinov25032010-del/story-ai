@@ -16,7 +16,7 @@ def test_template_is_a_button_and_applies_once(tmp_path):
         bot, _ = await setup(tmp_path, [])
         bot.store.owner(OWNER).info = ""
         menu = bot.template_menu(OWNER, "uz")[0]
-        assert [row[0][1] for row in menu.buttons] == ["tpl:1", "tpl:2", "tpl:3", "tpl:4"]
+        assert [row[0][1] for row in menu.buttons] == ["tpl:1", "tpl:2", "tpl:3", "tpl:4", "tpl:5", "tpl:6"]
         assert "qo'shildi" in bot.template_callback(OWNER, "uz", "1")[0].text
         assert "allaqachon" in bot.template_callback(OWNER, "uz", "2")[0].text
     asyncio.run(go())

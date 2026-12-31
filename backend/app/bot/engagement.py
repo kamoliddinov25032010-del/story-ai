@@ -34,6 +34,10 @@ TEMPLATES = {
                     "To'lov usullari: naqd va karta. Buyurtma uchun mahsulot nomi va manzilni yozing."),
     "4": ("Klinika", "Klinikamiz xizmatlari: [ro'yxat]. Qabul vaqti: [vaqt]. Shifokor qabuliga yozilish uchun "
                      "ism, telefon va kerakli mutaxassisni yozing. Shoshilinch holatda 103 ga qo'ng'iroq qiling."),
+    "5": ("Restoran va kafe", "Restoran va kafe. Menyu: [taomlar va narxlar]. Ish vaqti: [vaqt]. "
+                              "Stol band qilish uchun sana, vaqt va odamlar sonini yozing. Yetkazib berish: [shart va narx]."),
+    "6": ("Ustaxona (servis)", "Ustaxonamiz xizmatlari: [ro'yxat va narxlar]. Ish vaqti: [vaqt]. "
+                               "Buyurtma uchun mashina yoki texnika turi, muammo va telefon raqamingizni yozing. Ustaxonaga keltirish mumkin: [manzil]."),
 }
 
 STRINGS = {
@@ -43,7 +47,7 @@ STRINGS = {
         "gap": "💡 Mijozlar «{q}» deb {n} marta so'radi, lekin bilim bazasida javob yo'q. /info orqali javobni qo'shing.",
         "lead": "⏳ {who} narx so'radi va 48 soatdan beri javob kutmoqda: «{text}»\n\n"
                 "Tavsiya: «Assalomu alaykum, {who}! Savolingizga qaytdim. Hali qiziqyapsizmi?»",
-        "tpl_list": "📚 Tayyor shablonlar:\n1 — Kurs\n2 — Go'zallik salon\n3 — Do'kon\n4 — Klinika\n\n"
+        "tpl_list": "📚 Tayyor shablonlar:\n1 — Kurs\n2 — Go'zallik salon\n3 — Do'kon\n4 — Klinika\n5 — Restoran va kafe\n6 — Ustaxona (servis)\n\n"
                     "Tugmani bosing. Shablon bilim bazangiz bo'sh bo'lsa qo'llanadi.",
         "tpl_done": "✅ «{title}» shabloni bilim bazasiga qo'shildi. Uni /info orqali to'ldiring.",
         "tpl_busy": "Bilim bazangiz allaqachon bor, shablon uni almashtirmaydi. Kerak bo'lsa avval /info orqali tozalang.",
@@ -75,7 +79,7 @@ STRINGS = {
         "gap": "💡 Клиенты спросили «{q}» {n} раз, а в базе знаний ответа нет. Добавьте его через /info.",
         "lead": "⏳ {who} спросил о цене и ждёт ответа уже 48 часов: «{text}»\n\n"
                 "Совет: «Здравствуйте, {who}! Возвращаюсь к вашему вопросу. Вам ещё интересно?»",
-        "tpl_list": "📚 Готовые шаблоны:\n1 — Курсы\n2 — Салон красоты\n3 — Магазин\n4 — Клиника\n\n"
+        "tpl_list": "📚 Готовые шаблоны:\n1 — Курсы\n2 — Салон красоты\n3 — Магазин\n4 — Клиника\n5 — Ресторан и кафе\n6 — Автосервис\n\n"
                     "Выберите кнопкой. Шаблон применяется, если база знаний пуста.",
         "tpl_done": "✅ Шаблон «{title}» добавлен в базу знаний. Дополните его через /info.",
         "tpl_busy": "База знаний уже есть, шаблон её не заменит. Если нужно, сначала очистите её через /info.",
@@ -107,7 +111,7 @@ STRINGS = {
         "gap": "💡 Customers asked «{q}» {n} times and the knowledge base has no answer. Add it with /info.",
         "lead": "⏳ {who} asked about the price and has waited 48 hours: «{text}»\n\n"
                 "Suggestion: «Hi {who}! Coming back to your question. Are you still interested?»",
-        "tpl_list": "📚 Ready-made templates:\n1 — Course\n2 — Beauty salon\n3 — Shop\n4 — Clinic\n\n"
+        "tpl_list": "📚 Ready-made templates:\n1 — Course\n2 — Beauty salon\n3 — Shop\n4 — Clinic\n5 — Restaurant and cafe\n6 — Repair shop\n\n"
                     "Pick one with a button. It is applied when the knowledge base is empty.",
         "tpl_done": "✅ Template «{title}» added to the knowledge base. Complete it with /info.",
         "tpl_busy": "The knowledge base already has content, a template will not replace it. Clear it with /info first if needed.",

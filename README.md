@@ -47,7 +47,7 @@ Telegram ichida ochiladigan panel: zumrad rangli "liquid glass" dizayn, standart
 - Mini App so'rovlari bot bilan bir xil ma'lumotni o'zgartiradi, shuning uchun ular bot event loop'ida bajariladi (parallel yozish yo'q).
 - @BotFather → Bot Settings → Menu Button → Web App URL: `https://<domen>/`.
 - Har bir so'rov Telegram initData imzosi bilan tekshiriladi. Boshqa eganing ma'lumotiga kirish 404 qaytaradi.
-- Tarifni ilovaning o'zida Telegram Stars bilan sotib olsa bo'ladi. Ilovadan yuborilgan javob Telegram'ga yetib bormasa, bot egasiga matni bilan xabar beradi.
+- To'lov faqat botda: Mini App tarifni sotmaydi, «Botda sotib olish» tugmasi botdagi Tariflar bo'limiga olib boradi. Do'st taklif qilish havolasi (Mini App → Tariflar) orqali do'st birinchi to'lov qilsa, taklif qilgan egaga kun qo'shiladi. Ilovadan yuborilgan javob Telegram'ga yetib bormasa, bot egasiga matni bilan xabar beradi.
 
 ## Testlar
 `cd backend && pip install -r requirements-dev.txt && pytest`

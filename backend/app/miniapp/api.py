@@ -135,7 +135,7 @@ class MiniApi:
             ("POST", r"^/api/customers/(-?\d+)/note$", self._customer_note),
             ("GET", r"^/api/digest$", self._digest),
             ("GET", r"^/api/templates$", self._templates),
-            ("POST", r"^/api/templates/([1-4])$", self._template_apply),
+            ("POST", r"^/api/templates/([1-6])$", self._template_apply),
             ("GET", r"^/api/gaps$", self._gaps),
             ("POST", r"^/api/gaps/answer$", self._gap_answer),
             ("GET", r"^/api/news$", self._news),
