@@ -280,10 +280,10 @@ html::before { content: ""; position: fixed; inset: 0; pointer-events: none;
   background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 44px 44px; -webkit-mask-image: linear-gradient(#000, transparent 85%); mask-image: linear-gradient(#000, transparent 85%); }
 body::before, body::after { content: ""; position: fixed; z-index: -1; width: 300px; height: 300px; pointer-events: none; filter: blur(30px);
-  border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; animation: liquid 14s ease-in-out infinite alternate; }
+  border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; will-change: transform; animation: liquid 14s ease-in-out infinite alternate; }
 body::before { top: 60px; left: -150px; background: radial-gradient(closest-side, rgba(16, 185, 129, .35), transparent); }
 body::after { bottom: 20px; right: -140px; background: radial-gradient(closest-side, rgba(20, 184, 166, .3), transparent); animation-duration: 18s; animation-direction: alternate-reverse; }
-@keyframes liquid { to { transform: translate(40px, 50px) rotate(70deg) scale(1.2); border-radius: 62% 38% 35% 65% / 55% 62% 38% 45%; } }
+@keyframes liquid { to { transform: translate(40px, 50px) rotate(70deg) scale(1.2); } }
 
 /* one glass recipe: tinted pane, bright upper edge, soft depth */
 .card, .figure, .list, .tiles button, .hero, .kpi {
@@ -392,9 +392,9 @@ h1.swap { animation: title-in .5s var(--spring); }
   animation: turn 4s linear infinite; }
 @keyframes turn { to { --turn: 360deg; } }
 
-.btn.primary::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; pointer-events: none;
+.btn.primary::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: 0; pointer-events: none; will-change: transform;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); animation: glint 3.6s ease-in-out infinite; }
-@keyframes glint { 0%, 55% { left: -60%; } 90%, 100% { left: 130%; } }
+@keyframes glint { 0%, 55% { transform: translateX(-150%); } 90%, 100% { transform: translateX(325%); } }
 
 .progress i { position: relative; overflow: hidden; }
 .progress i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
@@ -429,3 +429,13 @@ h1.swap { animation: title-in .5s var(--spring); }
 .tabs button.active svg { filter: drop-shadow(0 0 6px var(--glow)); }
 .avatar { animation: halo 3s ease-in-out infinite; }
 @keyframes halo { 50% { box-shadow: 0 0 0 4px var(--brand-soft); } }
+
+/* ---------------------------------------------------------------- silliqlik va pardoz */
+html, body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.view { overscroll-behavior-y: contain; scroll-behavior: smooth; }
+.card, .tiles button, .kpi, .hero { transition: transform .35s var(--ease), box-shadow .35s var(--ease); }
+.tiles button:active, .kpi:active { transform: scale(.98); }
+.btn { transition: transform .15s var(--ease), background-color .2s, box-shadow .3s var(--ease); }
+.indicator, .tabs { will-change: transform; }
+.hero::before, .skeleton { will-change: transform; }
+.tabs button.active { text-shadow: 0 0 14px var(--glow); }

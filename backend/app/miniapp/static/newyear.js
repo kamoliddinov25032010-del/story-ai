@@ -122,6 +122,7 @@
     const step = (now) => {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
+      if (document.hidden) { snowFrame = 0; return; } // ilova fonda bo'lsa protsessor dam oladi
       snowFrame = requestAnimationFrame(step);
       if (window.StoryGame?.isOpen()) return;
       if (snow.width !== innerWidth || snow.height !== innerHeight) { snow.width = innerWidth; snow.height = innerHeight; }
@@ -135,6 +136,9 @@
       }
     };
     snowFrame = requestAnimationFrame(step);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && snow && !snowFrame) { last = performance.now(); snowFrame = requestAnimationFrame(step); }
+    });
   }
 
   // ------------------------------------------------------------ bezaklarni qo'yish va olib tashlash
